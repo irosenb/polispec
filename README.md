@@ -1,6 +1,6 @@
 # Polispec Studio 0.2
 
-An open, human-readable prototype language for the built environment. The existing Tecton Studio editor and orthographic renderer are extended to model multiple spatial objects.
+Polispec is an open, human-readable, relational programming language for urban planning and the built environment. It describes buildings, streets, public spaces, and their spatial relationships through declarative, unit-aware syntax.
 
 ## Run locally
 
