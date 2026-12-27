@@ -70,10 +70,18 @@
             <div class="info-area">
                 <div class="metrics-heading">
                     <h2>Development metrics</h2>
-                    <div class="unit-controls"><button data-unit="ft">Imperial</button><button data-unit="m"
-                            class="selected">Metric</button><button id="geojson">Export GeoJSON</button><button id="obj"
-                            title="Download OBJ, MTL and textures in a ZIP">Textured OBJ</button><button id="objMass"
-                            title="Export plain massing OBJ in the selected units">Massing OBJ</button></div>
+                    <div class="unit-controls">
+                        <button data-unit="ft">Imperial</button>
+                        <button data-unit="m" class="selected">Metric</button>
+                        <details id="downloadMenu" class="download-menu">
+                            <summary>Download</summary>
+                            <div class="download-options">
+                                <button id="geojson" type="button">GeoJSON (.geojson)</button>
+                                <button id="obj" type="button" title="OBJ, MTL and textures in a ZIP">Textured OBJ (.zip)</button>
+                                <button id="objMass" type="button" title="Plain massing mesh in selected units">Massing OBJ (.obj)</button>
+                            </div>
+                        </details>
+                    </div>
                 </div>
                 <div class="metrics">
                     <div><span>Tallest building</span><strong id="height">—</strong></div>

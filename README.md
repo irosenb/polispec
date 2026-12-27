@@ -104,11 +104,11 @@ Fixed dimensions remain fixed. The site center, object positions, and geographic
 
 ## 3D model export
 
-Choose **Metric** or **Imperial**, then **Textured OBJ** to download a ZIP containing the .obj, materials.mtl, procedural PNG swatches, and import instructions. Extract everything together, import the OBJ into Rhino or another compatible tool with the matching units and materials enabled, and use rendered/textured display mode. OBJ does not standardize units. The origin is the site center, X east, Y north, Z up.
+Choose **Metric** or **Imperial**, then **Download → Textured OBJ** to download a ZIP containing the .obj, materials.mtl, procedural PNG swatches, and import instructions. Extract everything together, import the OBJ into Rhino or another compatible tool with the matching units and materials enabled, and use rendered/textured display mode. OBJ does not standardize units. The origin is the site center, X east, Y north, Z up.
 
 Building shells preserve the compiled setbacks and heights. Their exterior uses the declared segment materials with scaled UV coordinates. Glazing and frame panels sit just outside each façade, with bay spacing and window proportions derived from floor height, use and material. They are conceptual exterior mesh panels, not openings or construction details. Parking segments have no windows. Streets, parks, plazas and stations are textured ground faces. No site plane, individual floor slabs or geographic positioning are included.
 
-**Massing OBJ** remains available for a simpler closed-shell export, including large models exceeding the detailed export limit of 20,000 windows.
+**Download → Massing OBJ** remains available for a simpler closed-shell export, including large models exceeding the detailed export limit of 20,000 windows.
 
 The API supports `toOBJ(model, { unit: 'm', detailed: true })` for material-linked OBJ text, and `createOBJPackage(model, { unit: 'm', filename: 'model' })` in `dist/obj-package.mjs` for the self-contained ZIP. Use `'ft'` for feet. The original `toOBJ(model)` still returns plain geometry.
 

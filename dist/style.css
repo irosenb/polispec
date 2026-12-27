@@ -14,3 +14,57 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .view-bottom .legend { flex-wrap: wrap; }
 
 .metrics-heading { flex-wrap: wrap; }
+
+/* Export formats share one native, keyboard-accessible disclosure. */
+.download-menu {
+    position: relative;
+    align-self: stretch;
+}
+.download-menu summary {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 7px 11px;
+    min-height: 100%;
+    border-radius: 5px;
+    background: var(--accent);
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 650;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.download-menu summary::-webkit-details-marker { display: none; }
+.download-menu summary::after {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    transform: rotate(45deg) translateY(-2px);
+}
+.download-menu summary:hover { background: #cef9bd; }
+.download-menu summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.download-menu[open] summary::after { transform: rotate(225deg) translateY(-2px); }
+.download-options {
+    position: absolute;
+    z-index: 20;
+    right: 0;
+    top: calc(100% + 8px);
+    min-width: 190px;
+    display: grid;
+    gap: 3px;
+    padding: 5px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #22292d;
+    box-shadow: 0 8px 22px #0006;
+}
+.download-menu:not([open]) .download-options { display: none; }
+.download-options button {
+    text-align: left;
+    padding: 10px 11px;
+    white-space: nowrap;
+}
+.download-options button:not(:disabled):hover { background: #39464a; }

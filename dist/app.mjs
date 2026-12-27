@@ -173,6 +173,28 @@ document.querySelectorAll('[data-unit]').forEach(button=>button.onclick=()=>{
     displayUnit=button.dataset.unit;document.querySelectorAll('[data-unit]').forEach(candidate=>candidate.classList.toggle('selected',candidate===button));updateMetrics();
 });
 element('save').onclick=()=>downloadFile(editor.value,element('filename').textContent||'project.polispec','text/plain');
+const downloadMenu = element('downloadMenu');
+const downloadTrigger = downloadMenu.querySelector('summary');
+
+function closeDownloadMenu(restoreFocus = false) {
+    if (!downloadMenu.open) return;
+    downloadMenu.open = false;
+    if (restoreFocus) downloadTrigger.focus();
+}
+
+document.addEventListener('click', event => {
+    if (!downloadMenu.contains(event.target)) closeDownloadMenu();
+});
+downloadMenu.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && downloadMenu.open) {
+        event.preventDefault();
+        closeDownloadMenu(true);
+    }
+});
+for (const downloadId of ['geojson', 'obj', 'objMass']) {
+    element(downloadId).addEventListener('click', () => closeDownloadMenu(true));
+}
+
 element('geojson').onclick=()=>{
     if(!compilationResult?.model)return;
     try{downloadFile(JSON.stringify(toGeoJSON(compilationResult.model),null,2),projectFilename(compilationResult.model.name).replace(/\.polispec$/,'.geojson'),'application/geo+json');}
