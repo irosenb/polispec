@@ -1,0 +1,13 @@
+{
+  "name": "polispec",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests.mjs",
+    "start": "python3 -m http.server 8000 --directory dist"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

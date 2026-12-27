@@ -1,0 +1,197 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { compile, examples, toGeoJSON } from './dist/compiler.mjs';
+
+test('all examples compile cleanly', () => {
+    for (const [name, source] of Object.entries(examples)) {
+        const result = compile(source);
+        assert.ok(result.model, name);
+        assert.deepEqual(result.diagnostics, [], name);
+    }
+});
+test('the original tower retains its exact metrics', () => {
+    const { model } = compile(examples['West Park Tower']);
+    assert.equal(model.floors.length, 21);
+    assert.equal(model.height, 225);
+    assert.equal(model.area, 156600);
+    assert.equal(model.far, 10.44);
+    assert.equal(model.units, 118);
+});
+test('east and north placements measure gaps between object edges', () => {
+    const { model } = compile(examples['Station district']);
+    const square = model.objects.find(object => object.name === 'Station Square');
+    const street = model.objects.find(object => object.name === 'Main Street');
+    const tower = model.objects.find(object => object.name === 'Market Tower');
+    assert.ok(Math.abs(square.x - square.width/2 - street.x - street.width/2 - 4*3.280839895)<1e-8);
+    assert.ok(Math.abs(square.y - square.depth/2 - tower.y - tower.depth/2 - 12*3.280839895)<1e-8);
+    assert.equal(tower.x,square.x);
+});
+test('forward references are resolved independent of declaration order', () => {
+    const source = `city "Test":
+    site:
+        width: 100 m
+        depth: 100 m
+    park "A":
+        width: 10 m
+        depth: 10 m
+        east_of: "B" by 2 m
+    plaza "B":
+        width: 10 m
+        depth: 10 m
+        at: center`;
+    const result = compile(source);
+    assert.equal(result.diagnostics.length,0);
+    assert.ok(Math.abs(result.model.objects[0].x/3.280839895-12)<1e-9);
+    assert.equal(compile(source.replace('at: center','west_of: "A" by 2 m')).model,null);
+    assert.equal(compile(source.replace('east_of: "B"','east_of: "Missing"')).model,null);
+    assert.equal(compile(source.replace('plaza "B"','plaza "A"')).model,null);
+});
+test('overlap, boundary and zoning failures are warnings', () => {
+    const overlap = compile(examples['Station district'].replace('width: 34 m','width: 52 m'));
+    assert.ok(overlap.model);
+    assert.ok(overlap.diagnostics.some(diagnostic=>diagnostic.message.includes('overlaps')));
+    const zoning=compile(examples['West Park Tower'].replace('235 ft','100 ft'));
+    assert.ok(zoning.model);
+    assert.equal(zoning.diagnostics[0].severity,'warning');
+    const boundary=compile(examples['Civic block'].replace('by 10 m','by 300 m'));
+    assert.ok(boundary.diagnostics.some(diagnostic=>diagnostic.message.includes('outside')));
+});
+test('invalid values, indentation, and setbacks fail safely', () => {
+    const original=examples['West Park Tower'];
+    for(const invalidSource of [
+        original.replace('    width','   width'),
+        original.replace('width:','widht:'),
+        original.replace('100 ft','100'),
+        original.replace('width: 100 ft','width: 100 ft\n    width: 20 ft'),
+        original.replace('floors: 18','floors: 1.5'),
+        original.replace('setback: 15 ft','setback: 60 ft')
+    ]) assert.equal(compile(invalidSource).model,null);
+});
+test('GeoJSON contains closed WGS84 footprints with properties', () => {
+    const { model }=compile(examples['Station district']);
+    const geojson=toGeoJSON(model);
+    assert.equal(geojson.type,'FeatureCollection');
+    assert.equal(geojson.features.length,6);
+    for(const feature of geojson.features){
+        const ring=feature.geometry.coordinates[0];
+        assert.deepEqual(ring[0],ring.at(-1));
+        assert.ok(ring.every(([longitude,latitude])=>Math.abs(longitude+74.17)<0.01&&Math.abs(latitude-40.735)<0.01));
+    }
+    assert.throws(()=>toGeoJSON(compile(examples['Civic block']).model),/latitude and longitude/);
+});
+
+test('repeat rows resolve against the named street and previous buildings', () => {
+    const { model } = compile(examples['Repeatable neighborhood']);
+    assert.equal(model.objects.length, 13);
+    const street = model.objects.find(object => object.name === 'Main Street');
+    const east = model.objects.filter(object => object.name.startsWith('East Apartment'));
+    const west = model.objects.filter(object => object.name.startsWith('West Apartment'));
+    assert.equal(east.length, 5);
+    assert.equal(west.length, 5);
+    assert.equal(east[0].placement.reference, street.name);
+    assert.equal(east[1].placement.reference, east[0].name);
+    assert.equal(west[1].placement.reference, west[0].name);
+    const edgeGap = (first, second) => Math.abs(second.x - first.x) - (first.width + second.width) / 2;
+    assert.ok(Math.abs(edgeGap(street, east[0]) / 3.280839895 - 6) < 1e-8);
+    assert.ok(Math.abs(edgeGap(east[0], east[1]) / 3.280839895 - 6) < 1e-8);
+    assert.ok(Math.abs(edgeGap(west[0], west[1]) / 3.280839895 - 6) < 1e-8);
+    assert.ok(east[4].x > east[0].x);
+    assert.ok(west[4].x < west[0].x);
+});
+test('template and per-instance overrides are independent', () => {
+    const { model } = compile(examples['Repeatable neighborhood']);
+    const east = model.objects.find(object => object.name === 'East Apartment 1');
+    const west = model.objects.find(object => object.name === 'West Apartment 1');
+    const corner = model.objects.find(object => object.name === 'Corner Apartments');
+    assert.equal(east.floors.length, 6);
+    assert.equal(west.floors.length, 6);
+    assert.equal(corner.floors.length, 9);
+    assert.equal(east.floors[0].material, 'brick');
+    assert.equal(west.floors[0].material, 'limestone');
+    assert.equal(corner.floors[0].material, 'brick');
+});
+test('variables alter all matching objects and spacing, including count', () => {
+    const source = examples['Repeatable neighborhood']
+        .replace('apartment_width: 25 m', 'apartment_width: 20 m')
+        .replace('buildings_per_row: 5', 'buildings_per_row: 3')
+        .replace('building_gap: 6 m', 'building_gap: 9 m');
+    const { model } = compile(source);
+    assert.equal(model.objects.length, 9);
+    const east = model.objects.find(object => object.name === 'East Apartment 2');
+    const west = model.objects.find(object => object.name === 'West Apartment 3');
+    assert.ok(Math.abs(east.width / 3.280839895 - 20) < 1e-8);
+    assert.ok(Math.abs(west.width / 3.280839895 - 20) < 1e-8);
+    assert.ok(Math.abs(east.placement.distance / 3.280839895 - 9) < 1e-8);
+});
+test('inline repeats support previous relationships and center anchor', () => {
+    const source = `city "Inline":
+    site:
+        width: 200 m
+        depth: 200 m
+    repeat 3 buildings:
+        name: "House {index}"
+        width: 10 m
+        depth: 12 m
+        north_of: previous by 3 m
+        tower:
+            floors: 2
+            floor_height: 3 m
+    park "Garden":
+        width: 10 m
+        depth: 12 m
+        east_of: "House 3" by 1 m`;
+    const {model, diagnostics} = compile(source);
+    assert.deepEqual(diagnostics, []);
+    assert.equal(model.objects[0].placement.direction, 'center');
+    assert.ok(Math.abs(model.objects[2].y / 3.280839895 + 30) < 1e-8);
+    assert.equal(model.objects[3].placement.reference, 'House 3');
+});
+test('invalid repetition and definitions fail with source line diagnostics', () => {
+    const source = examples['Repeatable neighborhood'];
+    const invalidCases = [
+        [source.replace('buildings_per_row: 5','buildings_per_row: 101'), 'Repeat count'],
+        [source.replace('buildings_per_row: 5','buildings_per_row: 51'), 'Maximum 100'],
+        [source.replace('of "Midrise"', 'of "Unknown"'), 'Unknown building type'],
+        [source.replace('name: "East Apartment {index}"','name: "East Apartment"'), 'contain {index}'],
+        [source.replace('direction: east','direction: northeast'), 'Repeat direction'],
+        [source.replace('spacing: $building_gap','spacing: -4 m'), 'Repeat spacing'],
+        [source.replace('start_at: "Main Street"','start_at: "Unknown"'), 'Unknown spatial reference'],
+        [source.replace('width: $apartment_width','width: $unknown'), 'Unknown variable'],
+        [source.replace('apartment_width: 25 m','apartment_width: $apartment_depth').replace('apartment_depth: 30 m','apartment_depth: $apartment_width'), 'Circular variable'],
+        [source.replace('name: "West Apartment {index}"','name: "East Apartment {index}"'), 'unique name']
+    ];
+    for (const [invalidSource, expectedMessage] of invalidCases) {
+        const result = compile(invalidSource);
+        assert.equal(result.model, null, expectedMessage);
+        assert.ok(result.diagnostics.some(diagnostic => diagnostic.message.includes(expectedMessage) && diagnostic.line > 0), expectedMessage);
+    }
+});
+test('forward type and variable references resolve without mutating raw AST', () => {
+    const source = `city "Forward":
+    site:
+        width: 100 m
+        depth: 100 m
+    building "One" of "Small":
+        at: center
+    type "Small":
+        width: $size
+        depth: $size
+        tower:
+            floors: 2
+            floor_height: 3 m
+    variables:
+        size: $dimension
+        dimension: 15 m`;
+    const result = compile(source);
+    assert.deepEqual(result.diagnostics, []);
+    assert.ok(Math.abs(result.model.objects[0].width / 3.280839895 - 15) < 1e-8);
+    assert.equal(result.ast.children[0].children.find(child=>child.type==='type').properties.width.value,'$size');
+});
+test('GeoJSON includes every generated building and its resolved relation', () => {
+    const { model } = compile(examples['Repeatable neighborhood']);
+    const features = toGeoJSON(model).features;
+    assert.equal(features.length, 13);
+    const building = features.find(feature => feature.properties.name === 'East Apartment 4');
+    assert.equal(building.properties.reference, 'East Apartment 3');
+    assert.equal(building.properties.floors, 6);
+});
