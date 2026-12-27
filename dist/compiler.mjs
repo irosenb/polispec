@@ -1,6 +1,7 @@
 // Polispec 0.2 — a human-readable, relational language for urban massing.
 // All internal dimensions are feet. x points east; y points south.
 import { expandProject } from './expansion.mjs';
+export { toOBJ } from './obj.mjs';
 
 export const materials = ['glass', 'brick', 'concrete', 'limestone', 'metal', 'timber'];
 const buildingUses = ['residential', 'commercial', 'office', 'hotel', 'community', 'mixed_use', 'parking'];

@@ -292,6 +292,12 @@ The v0.2 GeoJSON adapter requires a geographic anchor and emits a FeatureCollect
 
 There is no live OpenStreetMap input, GeoJSON import, arbitrary polygon support, projected CRS engine or QGIS plugin in v0.2.
 
+### 9.3 Wavefront OBJ export
+
+The geometry adapter emits Wavefront OBJ with one named mesh per spatial object. Building geometry is a closed, outward-oriented rectangular mass following segment setbacks and elevations; no interior floor slabs are exported. Ground objects are upward-facing flat quadrilaterals, not volumetric solids. The site boundary and material definitions are not emitted.
+
+Coordinates are local to site center in a right-handed coordinate frame (X east, Y north, Z up). The default API unit is meters; feet are optional. The web viewer uses its selected display unit. OBJ has no standardized unit metadata, so the unit is recorded in a comment and must be selected correctly at import. A geographic anchor is not required. This is a geometry-only exchange format, not a semantic city-model round trip.
+
 # Part II — Proposed language evolution (not implemented)
 
 ## 10. Design decisions to review

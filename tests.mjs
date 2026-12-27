@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { compile, examples, toGeoJSON } from './dist/compiler.mjs';
+import { compile, examples, toGeoJSON, toOBJ } from './dist/compiler.mjs';
 
 test('all examples compile cleanly', () => {
     for (const [name, source] of Object.entries(examples)) {
@@ -194,4 +194,121 @@ test('GeoJSON includes every generated building and its resolved relation', () =
     const building = features.find(feature => feature.properties.name === 'East Apartment 4');
     assert.equal(building.properties.reference, 'East Apartment 3');
     assert.equal(building.properties.floors, 6);
+});
+
+// Parse the exported subset of OBJ to verify its geometry without a renderer.
+function readOBJ(source) {
+    const vertices = [];
+    const meshes = [];
+    for (const line of source.split('\n')) {
+        const [keyword, ...values] = line.trim().split(/\s+/);
+        if (keyword === 'v') vertices.push(values.map(Number));
+        if (keyword === 'o') meshes.push({ name: values.join(' '), faces: [] });
+        if (keyword === 'f') meshes.at(-1).faces.push(values.map(Number));
+    }
+    return { vertices, meshes };
+}
+
+function meshVertices(mesh, vertices) {
+    return [...new Set(mesh.faces.flat())].map(index => vertices[index - 1]);
+}
+
+function extent(vertices, axis) {
+    const coordinates = vertices.map(vertex => vertex[axis]);
+    return [Math.min(...coordinates), Math.max(...coordinates)];
+}
+
+function assertClosedMesh(mesh) {
+    const edges = new Map();
+    for (const face of mesh.faces) {
+        for (const [index, start] of face.entries()) {
+            const end = face[(index + 1) % face.length];
+            const key = [Math.min(start, end), Math.max(start, end)].join(':');
+            const edge = edges.get(key) || { count: 0, direction: 0 };
+            edge.count++;
+            edge.direction += start < end ? 1 : -1;
+            edges.set(key, edge);
+        }
+    }
+    for (const edge of edges.values()) assert.deepEqual(edge, { count: 2, direction: 0 });
+}
+
+function signedMeshVolume(mesh, vertices) {
+    let volume = 0;
+    for (const face of mesh.faces) {
+        const origin = vertices[face[0] - 1];
+        for (let index = 1; index < face.length - 1; index++) {
+            const second = vertices[face[index] - 1];
+            const third = vertices[face[index + 1] - 1];
+            const cross = [
+                second[1] * third[2] - second[2] * third[1],
+                second[2] * third[0] - second[0] * third[2],
+                second[0] * third[1] - second[1] * third[0]
+            ];
+            volume += origin.reduce((sum, coordinate, axis) => sum + coordinate * cross[axis], 0) / 6;
+        }
+    }
+    return volume;
+}
+
+test('OBJ exports every spatial object, valid indices, and no geographic anchor requirement', () => {
+    for (const source of Object.values(examples)) {
+        const { model } = compile(source);
+        const exported = readOBJ(toOBJ(model));
+        assert.equal(exported.meshes.length, model.objects.length);
+        assert.equal(new Set(exported.meshes.map(mesh => mesh.name)).size, model.objects.length);
+        assert.ok(exported.vertices.flat().every(Number.isFinite));
+        for (const mesh of exported.meshes) {
+            for (const face of mesh.faces) {
+                assert.equal(face.length, 4);
+                assert.ok(face.every(index => Number.isInteger(index) && index > 0 && index <= exported.vertices.length));
+            }
+        }
+    }
+});
+
+test('OBJ building shells are closed, outward-facing and preserve massing volume and setbacks', () => {
+    for (const source of Object.values(examples)) {
+        const { model } = compile(source);
+        const { vertices, meshes } = readOBJ(toOBJ(model, { unit: 'ft' }));
+        for (const [index, object] of model.objects.entries()) {
+            const mesh = meshes[index];
+            if (object.type !== 'building') continue;
+            assertClosedMesh(mesh);
+            const expectedVolume = object.segments.reduce((total, segment) =>
+                total + segment.width * segment.depth * segment.height * segment.count, 0);
+            assert.ok(Math.abs(signedMeshVolume(mesh, vertices) - expectedVolume) < expectedVolume * 1e-8);
+            const coordinates = meshVertices(mesh, vertices);
+            const [base, roof] = extent(coordinates, 2);
+            assert.equal(base, 0);
+            assert.ok(Math.abs(roof - object.height) < 1e-8);
+            const roofVertices = coordinates.filter(vertex => Math.abs(vertex[2] - roof) < 1e-8);
+            const [west, east] = extent(roofVertices, 0);
+            assert.ok(Math.abs(east - west - object.segments.at(-1).width) < 1e-8);
+        }
+    }
+});
+
+test('OBJ uses Z-up, north-positive coordinates, and selected units', () => {
+    const { model } = compile(examples['Civic block']);
+    const metricSource = toOBJ(model);
+    const imperialSource = toOBJ(model, { unit: 'ft' });
+    assert.match(metricSource, /Units: meters/);
+    assert.match(imperialSource, /Units: feet/);
+    const metric = readOBJ(metricSource);
+    const imperial = readOBJ(imperialSource);
+    assert.equal(metric.vertices.length, imperial.vertices.length);
+    for (const [index, vertex] of metric.vertices.entries()) {
+        for (const [axis, coordinate] of vertex.entries()) {
+            assert.ok(Math.abs(coordinate * 3.280839895 - imperial.vertices[index][axis]) < 1e-7);
+        }
+    }
+    const libraryIndex = model.objects.findIndex(object => object.name === 'Library');
+    const library = meshVertices(metric.meshes[libraryIndex], metric.vertices);
+    assert.ok(extent(library, 1)[0] > 0, 'Library is north of the plaza');
+    const gardenIndex = model.objects.findIndex(object => object.type === 'park');
+    assert.equal(metric.meshes[gardenIndex].faces.length, 1);
+    assert.ok(meshVertices(metric.meshes[gardenIndex], metric.vertices).every(vertex => vertex[2] === 0));
+    assert.throws(() => toOBJ(null), /valid Polispec model/);
+    assert.throws(() => toOBJ(model, { unit: 'cm' }), /unit must be/);
 });

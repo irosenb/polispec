@@ -89,6 +89,14 @@ city "Repeatable Neighborhood":
 
 The example selector includes Repeatable neighborhood with two five-building rows, a park, and an individually overridden building. Modify `buildings_per_row` between 2 and 6 in the example to change the number of buildings while retaining its referenced Apartment 2. All generated objects are included in metrics and GIS export.
 
+## 3D model export
+
+Select **Metric** or **Imperial**, then **Export OBJ** in the web viewer to download a Wavefront .obj file. Import it into Rhino, Blender or another OBJ-compatible application using the matching units (meters or feet) and Z-up orientation. OBJ does not standardize units, so the export records the unit in a comment, not an enforceable unit declaration.
+
+The exporter produces one named mesh per spatial object. Building meshes use the compiled podium/tower setbacks and heights, with outward-facing walls, exposed ledges, roof, and base. Streets, parks, plazas and stations are flat faces. Site origin is the center, X east, Y north, Z up. No site plane, materials, individual floor slabs, or geographic positioning are included.
+
+The compiler API also exports `toOBJ(model, { unit: 'm' })` (use `'ft'` for feet), independent of the web viewer.
+
 ## Geographic interoperability
 
 Optional site latitude and longitude specify the center of the local model. GeoJSON export converts footprint polygons to approximate WGS84 coordinates using a small-area geographic approximation. Open the .geojson in QGIS as a vector layer. Building height in meters, floor count, use, and relation metadata are attributes. Example coordinates are illustrative. No live OSM import, reprojection engine, arbitrary polygons, rotation, parcel subdivision, or simultaneous constraint solver yet.

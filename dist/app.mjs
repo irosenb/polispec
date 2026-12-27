@@ -1,4 +1,4 @@
-import { compile, examples, toGeoJSON } from './compiler.mjs';
+import { compile, examples, toGeoJSON, toOBJ } from './compiler.mjs';
 import { Viewer, palette } from './viewer.mjs';
 
 const element = id => document.getElementById(id);
@@ -124,12 +124,13 @@ function runCompilation() {
     }
     element('stale').hidden=!!compilationResult.model||!currentModel;
     element('geojson').disabled=!compilationResult.model;
+    element('obj').disabled=!compilationResult.model;
     highlightCode();
     try{localStorage.setItem(storageKey,editor.value);}catch{}
 }
 function handleEditorChange(){
     sourceChanged=true;compilationResult=null;highlightCode();updateCursor();exampleSelect.value='';
-    element('status').className='status warning';element('status').textContent='Changes pending';element('stale').hidden=!currentModel;element('geojson').disabled=true;
+    element('status').className='status warning';element('status').textContent='Changes pending';element('stale').hidden=!currentModel;element('geojson').disabled=true;element('obj').disabled=true;
     clearTimeout(compileTimer);if(element('live').checked)compileTimer=setTimeout(runCompilation,220);
 }
 function downloadFile(content,name,mimeType){
@@ -171,6 +172,14 @@ element('geojson').onclick=()=>{
     if(!compilationResult?.model)return;
     try{downloadFile(JSON.stringify(toGeoJSON(compilationResult.model),null,2),projectFilename(compilationResult.model.name).replace(/\.polispec$/,'.geojson'),'application/geo+json');}
     catch(error){window.alert(error.message);}
+};
+element('obj').onclick=()=>{
+    if(!compilationResult?.model)return;
+    try{
+        const model = compilationResult.model;
+        const filename = projectFilename(model.name).replace(/\.polispec$/,'.obj');
+        downloadFile(toOBJ(model, { unit: displayUnit }), filename, 'text/plain');
+    }catch(error){window.alert(error.message);}
 };
 element('import').onclick=()=>element('fileInput').click();
 element('fileInput').onchange=async()=>{

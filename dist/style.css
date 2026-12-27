@@ -12,3 +12,5 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .detail-row { align-items: flex-start; gap: 12px; }
 .detail-row b { text-align: right; overflow-wrap: anywhere; }
 .view-bottom .legend { flex-wrap: wrap; }
+
+.metrics-heading { flex-wrap: wrap; }
