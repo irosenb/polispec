@@ -75,6 +75,9 @@ function updateMetrics() {
         const detail=object.type==='building'?object.floors.length+' fl · '+formatNumber(object.area*areaFactor)+' '+areaUnit:formatNumber(object.width*object.depth*areaFactor)+' '+areaUnit;
         addDetailRow(program,object.name+' · '+object.type,detail);
     }
+    const widthLabel = formatNumber(model.site.width * lengthFactor, 1) + ' ' + displayUnit + (model.site.autoWidth ? ' (auto)' : '');
+    const depthLabel = formatNumber(model.site.depth * lengthFactor, 1) + ' ' + displayUnit + (model.site.autoDepth ? ' (auto)' : '');
+    addDetailRow(program, 'Site dimensions', widthLabel + ' × ' + depthLabel);
     addDetailRow(program,'Site area',formatNumber(model.site.area*areaFactor)+' '+areaUnit);
     const checks=element('checks');checks.replaceChildren();
     for(const object of model.objects){

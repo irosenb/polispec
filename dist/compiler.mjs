@@ -15,7 +15,7 @@ const schema = {
     variables: [],
     type: buildingProperties,
     repeat: [...buildingProperties, 'name', 'start_at', 'spacing', 'direction', ...directions],
-    site: ['width', 'depth', 'latitude', 'longitude'],
+    site: ['width', 'depth', 'padding', 'latitude', 'longitude'],
     zoning: ['max_far', 'max_height'],
     building: [...buildingProperties, 'at', ...directions],
     street: ['width', 'depth', 'at', ...directions],
@@ -382,8 +382,16 @@ export function compile(source) {
     const project = expandProject(city || ast, reportIssue);
     const siteBlock = childBlock(project, 'site');
     if (!siteBlock) reportIssue(project.line, 'A site block is required.');
-    const width = read(siteBlock, 'width', 'length', undefined, 1, 100000);
-    const depth = read(siteBlock, 'depth', 'length', undefined, 1, 100000);
+    const autoWidth = siteBlock?.properties.width?.value === 'auto';
+    const autoDepth = siteBlock?.properties.depth?.value === 'auto';
+    const automaticSite = autoWidth || autoDepth;
+    if (automaticSite && !city) reportIssue(siteBlock.line, 'Automatic site dimensions require a city block.');
+    if (siteBlock?.properties.padding && !automaticSite) {
+        reportIssue(siteBlock.properties.padding.line, 'Site padding requires width: auto or depth: auto.');
+    }
+    const padding = automaticSite ? read(siteBlock, 'padding', 'length', 5 * feetPerMeter, 0, 50000) : 0;
+    let width = autoWidth ? undefined : read(siteBlock, 'width', 'length', undefined, 1, 100000);
+    let depth = autoDepth ? undefined : read(siteBlock, 'depth', 'length', undefined, 1, 100000);
     const latitude = read(siteBlock, 'latitude', 'number', null, -85, 85);
     const longitude = read(siteBlock, 'longitude', 'number', null, -180, 180);
     if ((latitude === null) !== (longitude === null)) reportIssue(siteBlock.line, 'Provide both latitude and longitude, or neither.');
@@ -431,6 +439,18 @@ export function compile(source) {
     if (hasErrors()) return { diagnostics, model: null, ast };
     resolvePlacements(objects, reportIssue);
     if (hasErrors()) return { diagnostics, model: null, ast };
+
+    // Fit automatic axes to the resolved object envelopes, keeping the site origin
+    // and geographic anchor unchanged. Padding is measured from the outermost edge.
+    if (autoWidth) width = 2 * (Math.max(...objects.map(object => Math.abs(object.x) + object.width / 2)) + padding);
+    if (autoDepth) depth = 2 * (Math.max(...objects.map(object => Math.abs(object.y) + object.depth / 2)) + padding);
+    if (autoWidth && (!Number.isFinite(width) || width > 100000)) {
+        reportIssue(siteBlock.properties.width.line, 'Automatic site width exceeds 100,000 ft.');
+    }
+    if (autoDepth && (!Number.isFinite(depth) || depth > 100000)) {
+        reportIssue(siteBlock.properties.depth.line, 'Automatic site depth exceeds 100,000 ft.');
+    }
+    if (hasErrors()) return { diagnostics, model: null, ast };
     for (const object of objects) {
         if (Math.abs(object.x) + object.width / 2 > width / 2 + 1e-8 || Math.abs(object.y) + object.depth / 2 > depth / 2 + 1e-8) {
             reportIssue(object.line, '"' + object.name + '" extends outside the site.', 'warning');
@@ -457,7 +477,7 @@ export function compile(source) {
         if (!pass) reportIssue(zoning.properties[property].line, label + ' exceeds the specified maximum.', 'warning');
     }
     return { diagnostics, ast, model: {
-        name: city?.name || objects[0].name, site: { width, depth, area: siteArea, latitude, longitude },
+        name: city?.name || objects[0].name, site: { width, depth, area: siteArea, latitude, longitude, autoWidth, autoDepth, padding },
         objects, buildings, floors, segments, height, area, far, checks,
         units: buildings.reduce((total, building) => total + building.units, 0)
     } };

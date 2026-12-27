@@ -121,13 +121,16 @@ Exactly one site is required. Zoning is optional and can appear at most once.
 
 | Block | Property | Type | Required or default |
 | --- | --- | --- | --- |
-| site | width, depth | length | Required; 1–100,000 ft each |
+| site | width, depth | length or auto | Required; resolved dimensions 1–100,000 ft each |
+| site | padding | length | Optional for auto axes only; default 5 m, nonnegative, at most 50,000 ft |
 | site | latitude | number | Optional; -85 to 85 |
 | site | longitude | number | Optional; -180 to 180 |
 | zoning | max_height | length | Optional; nonnegative |
 | zoning | max_far | number | Optional; nonnegative |
 
 Latitude and longitude must be supplied together or omitted together. They are the geographic anchor of the site's center. The site is a rectangular study envelope, not a cadastral parcel or legal boundary.
+
+For a city site, either or both dimensions may be set to auto. Resolve all objects, including repeated objects, before calculating the site dimensions. For an automatic width, use twice the maximum of abs(object.x) + object.width / 2 across all objects, plus twice the padding. For depth, use the analogous y/depth formula. The site stays centered at the original origin, including its geographic anchor, and fixed axes retain their declared dimensions. Padding defaults to 5 m, is permitted only if at least one axis is automatic, and applies only to automatic axes. A resolved dimension greater than 100,000 ft is an error. Auto is not available in the legacy root-level form because its building dimensions may depend on site dimensions. Automatic sizing does not move objects or eliminate overlaps. All derived metrics and export operations use the resolved site dimensions.
 
 ### 5.2 Spatial objects
 

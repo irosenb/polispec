@@ -89,6 +89,19 @@ city "Repeatable Neighborhood":
 
 The example selector includes Repeatable neighborhood with two five-building rows, a park, and an individually overridden building. Modify `buildings_per_row` between 2 and 6 in the example to change the number of buildings while retaining its referenced Apartment 2. All generated objects are included in metrics and GIS export.
 
+## Automatic site dimensions
+
+Use `auto` for either or both site dimensions. The compiler expands the repeats and resolves every object position first, then sizes each automatic axis to enclose the resolved envelopes around the existing site center. An optional `padding` adds clearance on both edges of each automatic axis (default 5 m; use 0 m for no padding).
+
+~~~polispec
+site:
+    width: auto
+    depth: auto
+    padding: 10 m
+~~~
+
+Fixed dimensions remain fixed. The site center, object positions, and geographic anchor do not move. Automatic sizing does not resolve overlapping objects. FAR uses the calculated site area; this is a conceptual study envelope, not a legal parcel. Automatic dimensions require a city block with explicitly dimensioned objects.
+
 ## 3D model export
 
 Choose **Metric** or **Imperial**, then **Textured OBJ** to download a ZIP containing the .obj, materials.mtl, procedural PNG swatches, and import instructions. Extract everything together, import the OBJ into Rhino or another compatible tool with the matching units and materials enabled, and use rendered/textured display mode. OBJ does not standardize units. The origin is the site center, X east, Y north, Z up.

@@ -368,3 +368,52 @@ test('detailed export has a self-contained ZIP with all referenced materials and
     assert.ok(entries.has('IMPORT.txt'));
     assert.ok(entries.has('textures/brick.png'));
 });
+
+test('automatic site dimensions enclose repeat rows and grow with the count', () => {
+    const source = examples['Repeatable neighborhood']
+        .replace('width: 450 m', 'width: auto')
+        .replace('depth: 160 m', 'depth: auto');
+    const first = compile(source);
+    const expanded = compile(source.replace('buildings_per_row: 5', 'buildings_per_row: 8'));
+    for (const result of [first, expanded]) {
+        assert.ok(result.model);
+        assert.deepEqual(result.diagnostics, []);
+        const {site, objects, area, far} = result.model;
+        assert.equal(site.autoWidth, true);
+        assert.equal(site.autoDepth, true);
+        assert.ok(Math.abs(site.width / 2 - Math.max(...objects.map(object => Math.abs(object.x) + object.width / 2)) - 5 * 3.280839895) < 1e-8);
+        assert.ok(Math.abs(site.depth / 2 - Math.max(...objects.map(object => Math.abs(object.y) + object.depth / 2)) - 5 * 3.280839895) < 1e-8);
+        assert.equal(far, area / (site.width * site.depth));
+    }
+    assert.ok(expanded.model.site.width > first.model.site.width);
+    const fixed = compile(examples['Repeatable neighborhood']).model;
+    assert.deepEqual(first.model.objects.map(({x,y}) => [x,y]), fixed.objects.map(({x,y}) => [x,y]));
+    assert.equal(first.model.site.latitude, fixed.site.latitude);
+    assert.equal(first.model.site.longitude, fixed.site.longitude);
+});
+
+test('auto site supports independent axes, padding and preserved fixed-axis warnings', () => {
+    const source = examples['Civic block'].replace('width: 200 m', 'width: auto\n        padding: 0 m');
+    const {model, diagnostics} = compile(source);
+    assert.deepEqual(diagnostics, []);
+    assert.equal(model.site.autoWidth, true);
+    assert.equal(model.site.autoDepth, false);
+    assert.equal(model.site.padding, 0);
+    assert.ok(Math.abs(model.site.depth - 160 * 3.280839895) < 1e-8);
+    const padded = compile(source.replace('padding: 0 m', 'padding: 10 m')).model;
+    assert.ok(Math.abs(padded.site.width - model.site.width - 20 * 3.280839895) < 1e-8);
+    assert.equal(padded.site.depth, model.site.depth);
+    const narrow = compile(source.replace('depth: 160 m', 'depth: 20 m'));
+    assert.ok(narrow.diagnostics.some(diagnostic => diagnostic.severity === 'warning' && diagnostic.message.includes('outside')));
+});
+
+test('auto site rejects invalid padding, legacy circular sizing and excessive extents', () => {
+    const example = examples['Civic block'];
+    const cases = [
+        example.replace('width: 200 m', 'width: auto\n        padding: -5 m'),
+        example.replace('width: 200 m', 'width: 200 m\n        padding: 5 m'),
+        examples['West Park Tower'].replace('width: 100 ft', 'width: auto'),
+        example.replace('width: 200 m', 'width: auto\n        padding: 49999 ft')
+    ];
+    for (const source of cases) assert.equal(compile(source).model, null);
+});
