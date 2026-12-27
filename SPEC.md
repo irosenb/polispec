@@ -294,9 +294,11 @@ There is no live OpenStreetMap input, GeoJSON import, arbitrary polygon support,
 
 ### 9.3 Wavefront OBJ export
 
-The geometry adapter emits Wavefront OBJ with one named mesh per spatial object. Building geometry is a closed, outward-oriented rectangular mass following segment setbacks and elevations; no interior floor slabs are exported. Ground objects are upward-facing flat quadrilaterals, not volumetric solids. The site boundary and material definitions are not emitted.
+The massing adapter emits Wavefront OBJ with one named mesh per spatial object. Building geometry is a closed, outward-oriented rectangular mass following segment setbacks and elevations. Ground objects are upward-facing flat quadrilaterals. The site boundary and individual floor slabs are not emitted.
 
-Coordinates are local to site center in a right-handed coordinate frame (X east, Y north, Z up). The default API unit is meters; feet are optional. The web viewer uses its selected display unit. OBJ has no standardized unit metadata, so the unit is recorded in a comment and must be selected correctly at import. A geographic anchor is not required. This is a geometry-only exchange format, not a semantic city-model round trip.
+The detailed adapter preserves those shells and assigns the declared segment materials with physical-scale UV coordinates. It adds named exterior façade panel meshes with glazing and frame geometry based on segment floor count, dimensions, use and material. These are conceptual applied window panels, not apertures or detailed assemblies; parking segments omit windows. A 20,000-window limit bounds detailed exports. The companion MTL and deterministic procedural PNG textures travel in the same ZIP; extract them together to resolve relative material paths.
+
+Coordinates are local to site center in a right-handed coordinate frame (X east, Y north, Z up). The default API unit is meters; feet are optional. The web viewer uses its selected display unit. OBJ has no standardized unit metadata, so the unit is recorded in a comment and must be selected correctly at import. A geographic anchor is not required. This is a geometry exchange format, not a semantic city-model round trip. No new source-language syntax is introduced.
 
 # Part II — Proposed language evolution (not implemented)
 

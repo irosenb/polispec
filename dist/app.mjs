@@ -1,5 +1,6 @@
 import { compile, examples, toGeoJSON, toOBJ } from './compiler.mjs';
 import { Viewer, palette } from './viewer.mjs';
+import { createOBJPackage } from './obj-package.mjs';
 
 const element = id => document.getElementById(id);
 const editor = element('source');
@@ -125,12 +126,13 @@ function runCompilation() {
     element('stale').hidden=!!compilationResult.model||!currentModel;
     element('geojson').disabled=!compilationResult.model;
     element('obj').disabled=!compilationResult.model;
+    element('objMass').disabled=!compilationResult.model;
     highlightCode();
     try{localStorage.setItem(storageKey,editor.value);}catch{}
 }
 function handleEditorChange(){
     sourceChanged=true;compilationResult=null;highlightCode();updateCursor();exampleSelect.value='';
-    element('status').className='status warning';element('status').textContent='Changes pending';element('stale').hidden=!currentModel;element('geojson').disabled=true;element('obj').disabled=true;
+    element('status').className='status warning';element('status').textContent='Changes pending';element('stale').hidden=!currentModel;element('geojson').disabled=true;element('obj').disabled=true;element('objMass').disabled=true;
     clearTimeout(compileTimer);if(element('live').checked)compileTimer=setTimeout(runCompilation,220);
 }
 function downloadFile(content,name,mimeType){
@@ -174,6 +176,14 @@ element('geojson').onclick=()=>{
     catch(error){window.alert(error.message);}
 };
 element('obj').onclick=()=>{
+    if(!compilationResult?.model)return;
+    try{
+        const model = compilationResult.model;
+        const filename = projectFilename(model.name).replace(/\.polispec$/,'');
+        downloadFile(createOBJPackage(model, { unit: displayUnit, filename }), filename + '-textured.zip', 'application/zip');
+    }catch(error){window.alert(error.message);}
+};
+element('objMass').onclick=()=>{
     if(!compilationResult?.model)return;
     try{
         const model = compilationResult.model;

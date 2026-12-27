@@ -312,3 +312,59 @@ test('OBJ uses Z-up, north-positive coordinates, and selected units', () => {
     assert.throws(() => toOBJ(null), /valid Polispec model/);
     assert.throws(() => toOBJ(model, { unit: 'cm' }), /unit must be/);
 });
+
+test('detailed OBJ includes material-linked UVs and glazing with distinct frame geometry', () => {
+    const {model} = compile(examples['Station district']);
+    const source = toOBJ(model, { detailed: true });
+    assert.match(source, /^mtllib materials\.mtl$/m);
+    for (const material of ['glass', 'brick', 'limestone', 'window_glass', 'window_frame', 'park', 'street']) {
+        assert.match(source, new RegExp('^usemtl ' + material + '$', 'm'));
+    }
+    let vertices = 0, textureCoordinates = 0, facade = false, facadeFaces = 0;
+    for (const line of source.split('\n')) {
+        if (line.startsWith('v ')) vertices++;
+        if (line.startsWith('vt ')) textureCoordinates++;
+        if (line.startsWith('o ')) facade = line.endsWith('_facade');
+        if (line.startsWith('f ')) {
+            if (facade) facadeFaces++;
+            for (const reference of line.slice(2).split(' ')) {
+                const [vertex, uv] = reference.split('/').map(Number);
+                assert.ok(vertex > 0 && vertex <= vertices);
+                assert.ok(uv > 0 && uv <= textureCoordinates);
+            }
+        }
+    }
+    assert.ok(facadeFaces > 100);
+    assert.equal(toOBJ(model, { detailed: true }), source);
+});
+
+test('detailed export has a self-contained ZIP with all referenced materials and PNG textures', async () => {
+    const { createOBJPackage } = await import('./dist/obj-package.mjs');
+    const { crc32 } = await import('./dist/archive.mjs');
+    const {model} = compile(examples['Station district']);
+    const archive = createOBJPackage(model, { filename: 'district' });
+    const view = new DataView(archive.buffer);
+    const decoder = new TextDecoder();
+    const entries = new Map();
+    let offset = 0;
+    while (view.getUint32(offset, true) === 0x04034b50) {
+        const size = view.getUint32(offset + 18, true);
+        const nameSize = view.getUint16(offset + 26, true);
+        const extraSize = view.getUint16(offset + 28, true);
+        const name = decoder.decode(archive.subarray(offset + 30, offset + 30 + nameSize));
+        const start = offset + 30 + nameSize + extraSize;
+        const bytes = archive.subarray(start, start + size);
+        assert.equal(crc32(bytes), view.getUint32(offset + 14, true));
+        entries.set(name, bytes);
+        offset = start + size;
+    }
+    const geometry = decoder.decode(entries.get('district.obj'));
+    const materials = decoder.decode(entries.get('materials.mtl'));
+    for (const match of geometry.matchAll(/^usemtl (.+)$/gm)) assert.ok(materials.includes('newmtl ' + match[1] + '\n'));
+    for (const match of materials.matchAll(/^map_Kd (.+)$/gm)) {
+        const bytes = entries.get(match[1]);
+        assert.deepEqual([...bytes.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+    }
+    assert.ok(entries.has('IMPORT.txt'));
+    assert.ok(entries.has('textures/brick.png'));
+});

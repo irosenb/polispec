@@ -91,11 +91,13 @@ The example selector includes Repeatable neighborhood with two five-building row
 
 ## 3D model export
 
-Select **Metric** or **Imperial**, then **Export OBJ** in the web viewer to download a Wavefront .obj file. Import it into Rhino, Blender or another OBJ-compatible application using the matching units (meters or feet) and Z-up orientation. OBJ does not standardize units, so the export records the unit in a comment, not an enforceable unit declaration.
+Choose **Metric** or **Imperial**, then **Textured OBJ** to download a ZIP containing the .obj, materials.mtl, procedural PNG swatches, and import instructions. Extract everything together, import the OBJ into Rhino or another compatible tool with the matching units and materials enabled, and use rendered/textured display mode. OBJ does not standardize units. The origin is the site center, X east, Y north, Z up.
 
-The exporter produces one named mesh per spatial object. Building meshes use the compiled podium/tower setbacks and heights, with outward-facing walls, exposed ledges, roof, and base. Streets, parks, plazas and stations are flat faces. Site origin is the center, X east, Y north, Z up. No site plane, materials, individual floor slabs, or geographic positioning are included.
+Building shells preserve the compiled setbacks and heights. Their exterior uses the declared segment materials with scaled UV coordinates. Glazing and frame panels sit just outside each façade, with bay spacing and window proportions derived from floor height, use and material. They are conceptual exterior mesh panels, not openings or construction details. Parking segments have no windows. Streets, parks, plazas and stations are textured ground faces. No site plane, individual floor slabs or geographic positioning are included.
 
-The compiler API also exports `toOBJ(model, { unit: 'm' })` (use `'ft'` for feet), independent of the web viewer.
+**Massing OBJ** remains available for a simpler closed-shell export, including large models exceeding the detailed export limit of 20,000 windows.
+
+The API supports `toOBJ(model, { unit: 'm', detailed: true })` for material-linked OBJ text, and `createOBJPackage(model, { unit: 'm', filename: 'model' })` in `dist/obj-package.mjs` for the self-contained ZIP. Use `'ft'` for feet. The original `toOBJ(model)` still returns plain geometry.
 
 ## Geographic interoperability
 

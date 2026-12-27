@@ -1,6 +1,6 @@
-// Wavefront OBJ exchange adapter for the resolved Polispec city model.
-// OBJ has no standard unit field. Numeric coordinates use the requested unit.
-// Convert the compiler's east/south/up frame to east/north/up (right-handed Z-up).
+// Wavefront OBJ exchange adapter. The original massing API remains compatible.
+// Detailed exports add UVs, material assignments and separate façade meshes.
+import { addFacadePanels } from './facades.mjs';
 const feetPerMeter = 3.280839895;
 
 function formatCoordinate(value) {
@@ -13,73 +13,105 @@ function safeObjectName(object, index) {
     return object.type + '_' + (index + 1) + '_' + (label || 'unnamed');
 }
 
-export function toOBJ(model, { unit = 'm' } = {}) {
+export function toOBJ(model, { unit = 'm', detailed = false, materialLibrary = 'materials.mtl' } = {}) {
     if (!model || !Array.isArray(model.objects)) throw new Error('Compile a valid Polispec model before exporting OBJ.');
     if (unit !== 'm' && unit !== 'ft') throw new Error('OBJ unit must be m or ft.');
+    if (detailed && !/^[a-zA-Z0-9_-]+\.mtl$/.test(materialLibrary)) throw new Error('Use a simple .mtl filename.');
 
     const scale = unit === 'm' ? 1 / feetPerMeter : 1;
     const output = [
         '# Polispec Wavefront OBJ',
         '# Units: ' + (unit === 'm' ? 'meters (m)' : 'feet (ft)'),
         '# Coordinates: X east, Y north, Z up; origin at site center',
-        '# Geometry only; no materials or georeferencing'
+        detailed ? 'mtllib ' + materialLibrary : '# Geometry only; no materials or georeferencing'
     ];
-    let vertexCount = 0;
+    const vertexCoordinates = [];
+    let textureCoordinateCount = 0;
+    let currentMaterial = null;
+
+    function addVertex(coordinates) {
+        vertexCoordinates.push(coordinates);
+        output.push('v ' + coordinates.map(value => formatCoordinate(value * scale)).join(' '));
+        return vertexCoordinates.length;
+    }
 
     function addRing(object, width, depth, elevation) {
         const west = object.x - width / 2;
         const east = object.x + width / 2;
         const south = -object.y - depth / 2;
         const north = -object.y + depth / 2;
-        const corners = [[west, south], [east, south], [east, north], [west, north]];
-        return corners.map(([x, y]) => {
-            const coordinates = [x, y, elevation].map(value => formatCoordinate(value * scale));
-            output.push('v ' + coordinates.join(' '));
-            return ++vertexCount;
+        return [[west, south], [east, south], [east, north], [west, north]]
+            .map(([x, y]) => addVertex([x, y, elevation]));
+    }
+
+    function addFace(vertexIndices, material) {
+        if (!detailed) {
+            output.push('f ' + vertexIndices.join(' '));
+            return;
+        }
+        if (material !== currentMaterial) {
+            output.push('usemtl ' + material);
+            currentMaterial = material;
+        }
+        const points = vertexIndices.map(index => vertexCoordinates[index - 1]);
+        const horizontal = points.every(point => point[2] === points[0][2]);
+        const constantX = points.every(point => point[0] === points[0][0]);
+        // One texture repeat per two metres; independent of selected file units.
+        const tileSize = 2 * feetPerMeter;
+        const faceReferences = vertexIndices.map((index, cornerIndex) => {
+            const [x, y, z] = points[cornerIndex];
+            const u = (constantX && !horizontal ? y : x) / tileSize;
+            const v = (horizontal ? y : z) / tileSize;
+            output.push('vt ' + formatCoordinate(u) + ' ' + formatCoordinate(v));
+            return index + '/' + (++textureCoordinateCount);
         });
+        output.push('f ' + faceReferences.join(' '));
     }
 
-    function addFace(vertexIndices) {
-        output.push('f ' + vertexIndices.join(' '));
-    }
-
-    function connectRings(lowerRing, upperRing) {
-        // Counterclockwise rings produce outward walls and upward-facing ledges.
+    function connectRings(lowerRing, upperRing, material) {
         for (let cornerIndex = 0; cornerIndex < 4; cornerIndex++) {
             const nextCorner = (cornerIndex + 1) % 4;
-            addFace([lowerRing[cornerIndex], lowerRing[nextCorner], upperRing[nextCorner], upperRing[cornerIndex]]);
+            addFace([lowerRing[cornerIndex], lowerRing[nextCorner], upperRing[nextCorner], upperRing[cornerIndex]], material);
         }
     }
 
-    for (const [objectIndex, object] of model.objects.entries()) {
+    function beginObject(object, objectIndex, suffix = '') {
         output.push('', '# Name: ' + object.name.replace(/[\r\n]/g, ' '));
-        output.push('o ' + safeObjectName(object, objectIndex), 's off');
+        output.push('o ' + safeObjectName(object, objectIndex) + suffix, 's off');
+        currentMaterial = null;
+    }
 
+    for (const [objectIndex, object] of model.objects.entries()) {
+        beginObject(object, objectIndex);
         if (object.type !== 'building') {
-            // Streets, parks, plazas and stations have no modeled thickness.
-            addFace(addRing(object, object.width, object.depth, 0));
+            addFace(addRing(object, object.width, object.depth, 0), object.type);
             continue;
         }
 
         const firstSegment = object.segments[0];
         let currentRing = addRing(object, firstSegment.width, firstSegment.depth, 0);
-        addFace([...currentRing].reverse()); // Base faces down.
+        addFace([...currentRing].reverse(), 'roof');
 
         for (const [segmentIndex, segment] of object.segments.entries()) {
             const previousSegment = object.segments[segmentIndex - 1];
             if (previousSegment && (previousSegment.width !== segment.width || previousSegment.depth !== segment.depth)) {
                 const setbackRing = addRing(object, segment.width, segment.depth, segment.z);
-                connectRings(currentRing, setbackRing); // Exposed roof/ledge, no internal face.
+                connectRings(currentRing, setbackRing, 'roof');
                 currentRing = setbackRing;
             }
             const nextSegment = object.segments[segmentIndex + 1];
             const topElevation = nextSegment ? nextSegment.z : object.height;
             const topRing = addRing(object, segment.width, segment.depth, topElevation);
-            connectRings(currentRing, topRing);
+            connectRings(currentRing, topRing, segment.material);
             currentRing = topRing;
         }
-        addFace(currentRing); // Roof faces up.
+        addFace(currentRing, 'roof');
     }
 
+    if (detailed) {
+        addFacadePanels(model,
+            (object, index) => beginObject(object, index, '_facade'),
+            (points, material) => addFace(points.map(addVertex), material));
+    }
     return output.join('\n') + '\n';
 }
