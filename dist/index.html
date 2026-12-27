@@ -18,7 +18,23 @@
             </svg>
             <div><strong>Polispec<span> Studio</span></strong><small>CITIES AS CODE</small></div>
         </div>
-        <div class="top-actions"><button id="guide" class="quiet">Language reference</button>
+        <div class="top-actions">
+            <button id="guide" class="quiet">Language reference</button>
+            <details id="downloadMenu" class="download-menu">
+                <summary>Download</summary>
+                <div class="download-options">
+                    <button id="geojson" type="button" aria-label="Download GeoJSON">
+                        <span>GeoJSON</span><span class="format-extension">.geojson</span>
+                    </button>
+                    <button id="obj" type="button" aria-label="Download textured OBJ ZIP" title="OBJ, MTL and textures in a ZIP">
+                        <span>Textured OBJ</span><span class="format-extension">.zip</span>
+                    </button>
+                    <button id="objMass" type="button" aria-label="Download massing OBJ" title="Plain massing mesh in selected units">
+                        <span>Massing OBJ</span><span class="format-extension">.obj</span>
+                    </button>
+                </div>
+            </details>
+        </div>
     </header>
     <div class="workspace">
         <aside class="editor-panel">
@@ -73,14 +89,6 @@
                     <div class="unit-controls">
                         <button data-unit="ft">Imperial</button>
                         <button data-unit="m" class="selected">Metric</button>
-                        <details id="downloadMenu" class="download-menu">
-                            <summary>Download</summary>
-                            <div class="download-options">
-                                <button id="geojson" type="button">GeoJSON (.geojson)</button>
-                                <button id="obj" type="button" title="OBJ, MTL and textures in a ZIP">Textured OBJ (.zip)</button>
-                                <button id="objMass" type="button" title="Plain massing mesh in selected units">Massing OBJ (.obj)</button>
-                            </div>
-                        </details>
                     </div>
                 </div>
                 <div class="metrics">
