@@ -1,4 +1,5 @@
 // Orthographic canvas viewer, adapted from the original Tecton Studio viewer.
+import { footprintCorners, halfExtents, streetCenterline } from './geometry.mjs';
 export const palette = { glass:'#729eae', brick:'#b47760', concrete:'#a4aca8', limestone:'#c4bca3', metal:'#9daab9', timber:'#b28e64', street:'#52616b', park:'#6a956c', station:'#c29c58', plaza:'#a7aaa1' };
 function shade(hexColor, multiplier) {
     return '#' + hexColor.slice(1).match(/../g).map(channel => Math.round(Math.max(0, Math.min(255, parseInt(channel, 16) * multiplier))).toString(16).padStart(2, '0')).join('');
@@ -79,8 +80,8 @@ export class Viewer {
         const margin = Math.max(siteWidth,siteDepth)*0.07;
         const points = rectangle(0,0,siteWidth+margin*2,siteDepth+margin*2).map(transform);
         for (const object of model.objects) {
-            points.push(...rectangle(object.x,object.y,object.width,object.depth,object.height).map(transform));
-            points.push(...rectangle(object.x,object.y,object.width,object.depth).map(transform));
+            points.push(...footprintCorners(object, object.height).map(transform));
+            points.push(...footprintCorners(object).map(transform));
         }
         const minHorizontal = Math.min(...points.map(point => point[0]));
         const maxHorizontal = Math.max(...points.map(point => point[0]));
@@ -110,15 +111,20 @@ export class Viewer {
             line([-gridExtent,offset,0],[gridExtent,offset,0],'#3d515a66',0.6);
         }
         polygon(rectangle(0,0,siteWidth,siteDepth),'#435152','#8a9d96');
-        for(const object of model.objects){
-            const surface = rectangle(object.x,object.y,object.width,object.depth,0.015);
-            polygon(surface,object.type==='building'?'#586762':palette[object.type]||'#788c86','#a1b2a8');
-            if(object.type==='street'){
-                context.setLineDash([5,5]);
-                if(object.depth>=object.width) line([object.x,object.y-object.depth/2,0.03],[object.x,object.y+object.depth/2,0.03],'#e3c675',1.3);
-                else line([object.x-object.width/2,object.y,0.03],[object.x+object.width/2,object.y,0.03],'#e3c675',1.3);
-                context.setLineDash([]);
-            }
+        // Draw all road outlines first, then all road fills, so intersecting
+        // corridors read as continuous pavement rather than stacked rectangles.
+        const streets = model.objects.filter(object => object.type === 'street');
+        for (const street of streets) polygon(footprintCorners(street, 0.015), null, '#a1b2a8');
+        for (const street of streets) polygon(footprintCorners(street, 0.015), palette.street);
+        context.setLineDash([5, 5]);
+        for (const street of streets) {
+            const [start, end] = streetCenterline(street, 0.03);
+            line(start, end, '#e3c675', 1.3);
+        }
+        context.setLineDash([]);
+        for (const object of model.objects.filter(object => object.type !== 'street')) {
+            const surface = footprintCorners(object, 0.015);
+            polygon(surface, object.type === 'building' ? '#586762' : palette[object.type] || '#788c86', '#a1b2a8');
             if(object.type==='park'){
                 for(let rowIndex=1;rowIndex<=3;rowIndex++) for(let columnIndex=1;columnIndex<=3;columnIndex++){
                     const [treeX,treeY]=project([object.x-object.width/2+object.width*columnIndex/4,object.y-object.depth/2+object.depth*rowIndex/4,0.15]);
@@ -134,10 +140,14 @@ export class Viewer {
                 const target=objectByName.get(object.placement.reference);
                 if(!target)continue;
                 const direction=object.placement.direction;
+                // A crossing already has visible road centerlines meeting at the junction.
+                if (direction === 'crosses') continue;
+                const targetExtents = halfExtents(target);
+                const objectExtents = halfExtents(object);
                 const horizontal=direction==='east_of'||direction==='west_of';
                 const sign=direction==='east_of'||direction==='south_of'?1:-1;
-                const start=horizontal?[target.x+sign*target.width/2,target.y,0.1]:[target.x,target.y+sign*target.depth/2,0.1];
-                const end=horizontal?[object.x-sign*object.width/2,object.y,0.1]:[object.x,object.y-sign*object.depth/2,0.1];
+                const start=horizontal?[target.x+sign*targetExtents.east,target.y,0.1]:[target.x,target.y+sign*targetExtents.south,0.1];
+                const end=horizontal?[object.x-sign*objectExtents.east,object.y,0.1]:[object.x,object.y-sign*objectExtents.south,0.1];
                 line(start,end,'#f3d79b',1.6);
             }
             context.setLineDash([]);

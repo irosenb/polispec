@@ -423,3 +423,103 @@ test('auto site rejects invalid padding, legacy circular sizing and excessive ex
     ];
     for (const source of cases) assert.equal(compile(source).model, null);
 });
+
+test('cross streets resolve perpendicular bearings, signed offsets, and forward references', () => {
+    const source = `city "Intersection":
+    site:
+        width: auto
+        depth: auto
+        padding: 20 ft
+        latitude: 41.8819
+        longitude: -87.6278
+    street "Cross":
+        width: 40 ft
+        length: 400 ft
+        crosses: "Main" at -100 ft
+    street "Main":
+        width: 60 ft
+        depth: 600 ft
+        angle: 30 deg
+        at: center
+    street "Diagonal":
+        width: 20 ft
+        length: 300 ft
+        crosses: "Main" at 100 ft
+        angle: 60 deg`;
+    const { model, diagnostics } = compile(source);
+    assert.deepEqual(diagnostics, []);
+    const [crossStreet, mainStreet, diagonal] = model.objects;
+    assert.equal(crossStreet.angle, 120);
+    assert.equal(mainStreet.angle, 30);
+    assert.equal(diagonal.angle, 60);
+    assert.ok(Math.abs(crossStreet.x + 50) < 1e-8);
+    assert.ok(Math.abs(crossStreet.y - 100 * Math.cos(Math.PI / 6)) < 1e-8);
+    assert.ok(Math.abs(diagonal.x - 50) < 1e-8);
+    assert.ok(Math.abs(diagonal.y + 100 * Math.cos(Math.PI / 6)) < 1e-8);
+    const invalid = [
+        source.replace('crosses: "Main" at -100 ft','crosses: "Missing"'),
+        source.replace('crosses: "Main" at -100 ft','crosses: "Main" at 301 ft'),
+        source.replace('angle: 60 deg','angle: 210 deg'),
+        source.replace('angle: 60 deg','angle: 60 ft'),
+        source.replace('length: 400 ft','length: 400 ft\n        depth: 400 ft'),
+        source.replace('at: center','crosses: "Cross"')
+    ];
+    for (const invalidSource of invalid) assert.equal(compile(invalidSource).model,null);
+});
+
+test('rotated bounds are used for auto sizing, cardinal placement, warnings, and overlap checks', async () => {
+    const { footprintCorners } = await import('./dist/geometry.mjs');
+    const source = `city "Diagonal":
+    site:
+        width: auto
+        depth: auto
+        padding: 10 ft
+    street "Diagonal":
+        width: 40 ft
+        length: 200 ft
+        angle: 45 deg
+        at: center
+    park "Adjacent Park":
+        width: 20 ft
+        depth: 20 ft
+        east_of: "Diagonal" by 10 ft`;
+    const {model, diagnostics} = compile(source);
+    assert.deepEqual(diagnostics, []);
+    const [street, park] = model.objects;
+    const expectedHalfExtent = 120 / Math.sqrt(2);
+    assert.ok(Math.abs(park.x - expectedHalfExtent - 20) < 1e-8);
+    assert.ok(Math.abs(model.site.depth / 2 - expectedHalfExtent - 10) < 1e-8);
+    for (const object of model.objects) {
+        for (const [x,y] of footprintCorners(object)) {
+            assert.ok(Math.abs(x) <= model.site.width / 2 - 10 + 1e-8);
+            assert.ok(Math.abs(y) <= model.site.depth / 2 - 10 + 1e-8);
+        }
+    }
+    const overlapping = compile(source.replace('east_of: "Diagonal" by 10 ft','at: center'));
+    assert.ok(overlapping.diagnostics.some(diagnostic => diagnostic.message.includes('overlaps')));
+    const outside = compile(source.replace('width: auto','width: 100 ft'));
+    assert.ok(outside.diagnostics.some(diagnostic => diagnostic.message.includes('outside')));
+    const parallel = compile(source.replace('park "Adjacent Park":','street "Parallel":').replace('width: 20 ft\n        depth: 20 ft\n        east_of: "Diagonal" by 10 ft','width: 20 ft\n        length: 100 ft\n        angle: 45 deg\n        at: center'));
+    assert.ok(parallel.diagnostics.some(diagnostic => diagnostic.message.includes('overlaps')));
+});
+
+test('GeoJSON and OBJ preserve rotated streets and upward-facing geometry', async () => {
+    const { footprintCorners } = await import('./dist/geometry.mjs');
+    const {model} = compile(examples['Street grid']);
+    const streetIndex = model.objects.findIndex(object => object.name === 'Diagonal Boulevard');
+    const street = model.objects[streetIndex];
+    const corners = footprintCorners(street);
+    const geojson = toGeoJSON(model).features[streetIndex];
+    assert.equal(geojson.properties.angle_deg, 42);
+    const coordinates = geojson.geometry.coordinates[0];
+    assert.deepEqual(coordinates[0],coordinates.at(-1));
+    assert.notEqual(coordinates[0][0], coordinates[1][0]);
+    assert.notEqual(coordinates[0][1], coordinates[1][1]);
+    const {vertices, meshes} = readOBJ(toOBJ(model,{unit:'ft'}));
+    const points = meshVertices(meshes[streetIndex], vertices);
+    assert.equal(points.length, 4);
+    for (const [x,y] of corners) assert.ok(points.some(vertex => Math.hypot(vertex[0]-x,vertex[1]+y) < 1e-7));
+    const [first,second,third] = points;
+    const upwardNormal = (second[0]-first[0])*(third[1]-first[1])-(second[1]-first[1])*(third[0]-first[0]);
+    assert.ok(upwardNormal > 0);
+});

@@ -1,6 +1,7 @@
-// Polispec 0.2 — a human-readable, relational language for urban massing.
+// Polispec 0.3 — a human-readable, relational language for urban massing.
 // All internal dimensions are feet. x points east; y points south.
 import { expandProject } from './expansion.mjs';
+import { footprintCorners, footprintsOverlap, halfExtents, streetAxes, streetsIntersect } from './geometry.mjs';
 export { toOBJ } from './obj.mjs';
 
 export const materials = ['glass', 'brick', 'concrete', 'limestone', 'metal', 'timber'];
@@ -18,7 +19,7 @@ const schema = {
     site: ['width', 'depth', 'padding', 'latitude', 'longitude'],
     zoning: ['max_far', 'max_height'],
     building: [...buildingProperties, 'at', ...directions],
-    street: ['width', 'depth', 'at', ...directions],
+    street: ['width', 'depth', 'length', 'angle', 'crosses', 'at', ...directions],
     park: ['width', 'depth', 'at', ...directions],
     station: ['width', 'depth', 'at', ...directions],
     plaza: ['width', 'depth', 'at', ...directions],
@@ -163,6 +164,52 @@ building "West Park Tower":
     residential:
         efficiency: 80%
         unit_area: 800 sqft`,
+    'Street grid': `# Streets cross at their centerlines. Change the boulevard's angle.
+city "Street Grid":
+    site:
+        width: auto
+        depth: auto
+        padding: 40 ft
+        latitude: 41.8819
+        longitude: -87.6278
+
+    street "Main Street":
+        width: 60 ft
+        length: 850 ft
+        at: center
+
+    street "First Avenue":
+        width: 50 ft
+        length: 850 ft
+        west_of: "Main Street" by 270 ft
+
+    street "Third Avenue":
+        width: 50 ft
+        length: 850 ft
+        east_of: "Main Street" by 270 ft
+
+    street "Central Avenue":
+        width: 55 ft
+        length: 900 ft
+        crosses: "Main Street"
+
+    street "North Avenue":
+        width: 50 ft
+        length: 900 ft
+        crosses: "Main Street" at 300 ft
+
+    street "South Avenue":
+        width: 50 ft
+        length: 900 ft
+        crosses: "Main Street" at -300 ft
+
+    street "Diagonal Boulevard":
+        width: 45 ft
+        length: 1100 ft
+        angle: 42 deg
+        crosses: "Main Street" at 40 ft
+
+    # Add buildings within the blocks formed by these streets.`,
     'Civic block': `city "Civic Block":
     site:
         width: 650 ft
@@ -353,14 +400,36 @@ function resolvePlacements(objects, reportIssue) {
             } else if (!resolve(reference)) {
                 success = false;
             } else {
-                const eastWestDistance = (object.width + reference.width) / 2 + placement.distance;
-                const northSouthDistance = (object.depth + reference.depth) / 2 + placement.distance;
-                object.x = reference.x;
-                object.y = reference.y;
-                if (placement.direction === 'east_of') object.x += eastWestDistance;
-                if (placement.direction === 'west_of') object.x -= eastWestDistance;
-                if (placement.direction === 'north_of') object.y -= northSouthDistance;
-                if (placement.direction === 'south_of') object.y += northSouthDistance;
+                if (placement.direction === 'crosses') {
+                    if (reference.type !== 'street') {
+                        reportIssue(placement.line, 'Crosses must reference another street.');
+                        success = false;
+                    } else if (Math.abs(placement.distance) > reference.depth / 2 + 1e-8) {
+                        reportIssue(placement.line, 'Crossing offset is outside the referenced street length.');
+                        success = false;
+                    } else {
+                        if (object.angle === null) object.angle = (reference.angle + 90) % 360;
+                        const angleDifference = (object.angle - reference.angle) * Math.PI / 180;
+                        if (Math.abs(Math.sin(angleDifference)) < 1e-8) {
+                            reportIssue(placement.line, 'Crossing streets cannot be parallel.');
+                            success = false;
+                        }
+                        const { forward } = streetAxes(reference.angle);
+                        object.x = reference.x + forward[0] * placement.distance;
+                        object.y = reference.y + forward[1] * placement.distance;
+                    }
+                } else {
+                    const objectExtents = halfExtents(object);
+                    const referenceExtents = halfExtents(reference);
+                    const eastWestDistance = objectExtents.east + referenceExtents.east + placement.distance;
+                    const northSouthDistance = objectExtents.south + referenceExtents.south + placement.distance;
+                    object.x = reference.x;
+                    object.y = reference.y;
+                    if (placement.direction === 'east_of') object.x += eastWestDistance;
+                    if (placement.direction === 'west_of') object.x -= eastWestDistance;
+                    if (placement.direction === 'north_of') object.y -= northSouthDistance;
+                    if (placement.direction === 'south_of') object.y += northSouthDistance;
+                }
             }
         }
         visiting.delete(object.name);
@@ -412,16 +481,41 @@ export function compile(source) {
         }
         names.add(name);
         const objectWidth = read(block, 'width', 'length', city ? undefined : width, 1, 100000);
-        const objectDepth = read(block, 'depth', 'length', city ? undefined : depth, 1, 100000);
-        const placementProperties = ['at', ...directions].filter(direction => Object.hasOwn(block.properties, direction));
+        if (block.type === 'street' && block.properties.length && block.properties.depth) {
+            reportIssue(block.line, 'Use either street length or depth, not both.');
+        }
+        const objectDepth = read(block, block.type === 'street' && block.properties.length ? 'length' : 'depth', 'length', city ? undefined : depth, 1, 100000);
+        let angle = 0;
+        if (block.type === 'street' && block.properties.angle) {
+            const angleMatch = block.properties.angle.value.match(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*deg$/);
+            if (!angleMatch || !Number.isFinite(Number(angleMatch[1]))) {
+                reportIssue(block.properties.angle.line, 'Street angle must be a finite bearing in degrees, e.g. 45 deg.');
+            } else {
+                angle = ((Number(angleMatch[1]) % 360) + 360) % 360;
+            }
+        }
+        const placementProperties = ['at', 'crosses', ...directions].filter(direction => Object.hasOwn(block.properties, direction));
         let placement = { direction: 'center', line: block.line };
         if (placementProperties.length > 1 || city && placementProperties.length === 0) {
-            reportIssue(block.line, 'Specify exactly one placement: at: center, or a directional relationship.');
+            reportIssue(block.line, 'Specify exactly one placement: at: center, a directional relationship, or street crosses.');
         } else if (placementProperties.length === 1) {
             const direction = placementProperties[0];
             const property = block.properties[direction];
             if (direction === 'at') {
                 if (property.value !== 'center') reportIssue(property.line, 'Only at: center is supported in this version.');
+            } else if (direction === 'crosses') {
+                const crossing = property.value.match(/^["']([^"']+)["'](?:\s+at\s+([+-]?\d+(?:\.\d+)?)\s*(ft|m))?$/);
+                if (!crossing) {
+                    reportIssue(property.line, 'Expected crosses: "Main Street" or crosses: "Main Street" at 150 ft.');
+                } else {
+                    const distance = Number(crossing[2] || 0) * (crossing[3] === 'm' ? feetPerMeter : 1);
+                    if (!Number.isFinite(distance) || Math.abs(distance) > 100000) {
+                        reportIssue(property.line, 'Crossing offset must be finite and at most 100,000 ft.');
+                    } else {
+                        placement = { direction, reference: crossing[1], distance, line: property.line };
+                        if (!block.properties.angle) angle = null;
+                    }
+                }
             } else {
                 const relationship = property.value.match(/^["']([^"']+)["']\s+by\s+(\d+(?:\.\d+)?)\s*(ft|m)$/);
                 if (!relationship) reportIssue(property.line, 'Expected a named reference and edge gap, e.g. "Main Street" by 5 m.');
@@ -432,7 +526,7 @@ export function compile(source) {
                 }
             }
         }
-        const object = { name, type: block.type, line: block.line, width: objectWidth, depth: objectDepth, placement, x: 0, y: 0, height: 0, floors: [], segments: [] };
+        const object = { name, type: block.type, line: block.line, width: objectWidth, depth: objectDepth, angle, placement, x: 0, y: 0, height: 0, floors: [], segments: [] };
         if (block.type === 'building') Object.assign(object, createBuilding(block, objectWidth, objectDepth, read, reportIssue));
         objects.push(object);
     }
@@ -442,8 +536,8 @@ export function compile(source) {
 
     // Fit automatic axes to the resolved object envelopes, keeping the site origin
     // and geographic anchor unchanged. Padding is measured from the outermost edge.
-    if (autoWidth) width = 2 * (Math.max(...objects.map(object => Math.abs(object.x) + object.width / 2)) + padding);
-    if (autoDepth) depth = 2 * (Math.max(...objects.map(object => Math.abs(object.y) + object.depth / 2)) + padding);
+    if (autoWidth) width = 2 * (Math.max(...objects.map(object => Math.abs(object.x) + halfExtents(object).east)) + padding);
+    if (autoDepth) depth = 2 * (Math.max(...objects.map(object => Math.abs(object.y) + halfExtents(object).south)) + padding);
     if (autoWidth && (!Number.isFinite(width) || width > 100000)) {
         reportIssue(siteBlock.properties.width.line, 'Automatic site width exceeds 100,000 ft.');
     }
@@ -452,13 +546,13 @@ export function compile(source) {
     }
     if (hasErrors()) return { diagnostics, model: null, ast };
     for (const object of objects) {
-        if (Math.abs(object.x) + object.width / 2 > width / 2 + 1e-8 || Math.abs(object.y) + object.depth / 2 > depth / 2 + 1e-8) {
+        if (Math.abs(object.x) + halfExtents(object).east > width / 2 + 1e-8 || Math.abs(object.y) + halfExtents(object).south > depth / 2 + 1e-8) {
             reportIssue(object.line, '"' + object.name + '" extends outside the site.', 'warning');
         }
     }
     for (const [index, first] of objects.entries()) {
         for (const second of objects.slice(index + 1)) {
-            const overlaps = Math.abs(first.x - second.x) < (first.width + second.width) / 2 - 1e-8 && Math.abs(first.y - second.y) < (first.depth + second.depth) / 2 - 1e-8;
+            const overlaps = footprintsOverlap(first, second) && !(first.type === 'street' && second.type === 'street' && streetsIntersect(first, second));
             if (overlaps) reportIssue(second.line, '"' + second.name + '" overlaps "' + first.name + '".', 'warning');
         }
     }
@@ -499,11 +593,9 @@ export function toGeoJSON(model) {
     }
     return { type: 'FeatureCollection', features: model.objects.map(object => {
         const footprint = object.floors[0] || object;
-        const west = object.x - footprint.width / 2;
-        const east = object.x + footprint.width / 2;
-        const north = object.y - footprint.depth / 2;
-        const south = object.y + footprint.depth / 2;
-        const coordinates = [[west, south], [east, south], [east, north], [west, north], [west, south]].map(([eastFeet, southFeet]) => geographicCoordinate(eastFeet, southFeet));
-        return { type: 'Feature', properties: { name: object.name, kind: object.type, height_m: object.height / feetPerMeter, floors: object.floors.length, use: object.segments.map(segment => segment.use).join(', '), relation: object.placement.direction, reference: object.placement.reference || null }, geometry: { type: 'Polygon', coordinates: [coordinates] } };
+        const corners = footprintCorners({ ...object, width: footprint.width, depth: footprint.depth });
+        const ring = [corners[3], corners[2], corners[1], corners[0], corners[3]];
+        const coordinates = ring.map(([eastFeet, southFeet]) => geographicCoordinate(eastFeet, southFeet));
+        return { type: 'Feature', properties: { name: object.name, kind: object.type, height_m: object.height / feetPerMeter, floors: object.floors.length, use: object.segments.map(segment => segment.use).join(', '), relation: object.placement.direction, reference: object.placement.reference || null, ...(object.type === 'street' ? { angle_deg: object.angle } : {}) }, geometry: { type: 'Polygon', coordinates: [coordinates] } };
     }) };
 }

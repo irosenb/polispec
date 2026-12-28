@@ -89,6 +89,43 @@ In this example:
 
 Changing `row_count` from 5 to 6 adds another apartment building. The same approach can be used to create rows of buildings on opposite sides of a street.
 
+## Create street grids and diagonal streets
+
+Streets can cross other named streets. Give each street a width and length, and describe where its centerline intersects another street. Unlike ordinary object overlaps, genuine street intersections are intentional.
+
+```polispec
+city "Street Grid":
+    site:
+        width: auto
+        depth: auto
+        padding: 40 ft
+
+    street "Main Street":
+        width: 60 ft
+        length: 850 ft
+        at: center
+
+    street "Central Avenue":
+        width: 50 ft
+        length: 900 ft
+        crosses: "Main Street"
+
+    street "North Avenue":
+        width: 50 ft
+        length: 900 ft
+        crosses: "Main Street" at 300 ft
+
+    street "Diagonal Boulevard":
+        width: 45 ft
+        length: 1000 ft
+        angle: 42 deg
+        crosses: "Main Street" at -100 ft
+```
+
+The cross streets default to a perpendicular intersection. The optional offset measures distance along the reference street from its midpoint; a negative value goes in the opposite direction. Set `angle` to a compass bearing in degrees to create irregular grids: 0° points north, 90° points east. Use the **Street grid** example and the **Top** view to experiment.
+
+`length` is an alternative to `depth` for streets. The original rectangular street syntax remains valid. Rotated street footprints are used in site sizing, overlap checks, OBJ and GeoJSON. Road intersections are conceptual overlapping surfaces, not merged pavement geometry or a routable network.
+
 ## Let the site grow with the design
 
 If you don't know how large your site needs to be, Polispec can calculate its dimensions from the arrangement of your buildings and public spaces.
@@ -116,16 +153,17 @@ Select **Download** in the editor to choose an export format. For OBJ files, sel
 
 ## What Polispec can do today
 
-Polispec is an early-stage, open-source prototype (version 0.2). It is designed for conceptual studies and exploring spatial relationships, not detailed construction or regulatory compliance.
+Polispec is an early-stage, open-source prototype (version 0.3). It is designed for conceptual studies and exploring spatial relationships, not detailed construction or regulatory compliance.
 
 - Describe buildings, streets, parks, plazas and stations on a rectangular study site.
+- Create orthogonal and diagonal street grids with named intersections.
 - Reuse building types, change shared variables and generate linear rows of buildings.
 - Check for overlapping or out-of-bounds objects and receive indicative height and FAR warnings.
 - Explore development scenarios in 3D and export the results to other software.
 
 Development metrics are estimates. Floor area ratio is based on total gross floor area divided by the study site's area, not local zoning definitions. Exported façades are conceptual, and GeoJSON locations use a small-area geographic approximation.
 
-Future directions include more flexible geometry, real-world geographic data, OpenStreetMap imports, road networks and richer spatial relationships. These features are not implemented yet.
+Future directions include more flexible geometry, real-world geographic data, OpenStreetMap imports, routable networks and richer spatial relationships. The main language does not import external map data. A separate [OpenStreetMap experiment](https://github.com/irosenb/polispec/tree/experimental/openstreetmap) offers an optional [browser preview](https://irosenb.github.io/polispec/experiments/openstreetmap/).
 
 ## Learn more about the language
 
@@ -133,7 +171,7 @@ The [language specification](SPEC.md) explains the full supported syntax, how sp
 
 Polispec files use the `.polispec` extension. Indent with four spaces per level, put object names in quotation marks, and use explicit units such as `ft` or `m`. Each named object has a unique name, dimensions and a placement. References to objects may appear before their definitions.
 
-Repeats support north, south, east and west, and the current compiler supports up to 100 spatial objects in a scene. Arithmetic, nested loops, arbitrary rotation and irregular polygons are not yet supported.
+Repeats support north, south, east and west, and the current compiler supports up to 100 spatial objects in a scene. Arithmetic, nested loops, building rotation and irregular polygons are not yet supported.
 
 ## For developers
 
@@ -141,6 +179,7 @@ Repeats support north, south, east and west, and the current compiler supports u
 
 - `dist/compiler.mjs` parses four-space-indented source into an AST, validates typed properties, resolves named dependencies and produces an explicit scene model. The renderer is independent of the compiler.
 - `dist/expansion.mjs` resolves variables, merges reusable types and expands spatial loops into ordinary building declarations. The original AST retains the user-authored syntax.
+- `dist/geometry.mjs` computes oriented footprints, centerlines, extents and rectangle intersections.
 - `dist/viewer.mjs` renders that model in a canvas with orthographic orbit, top and elevation views.
 - `dist/app.mjs` connects editor, compiler, diagnostics, metrics and downloads.
 - `tests.mjs` covers legacy metrics, dependency resolution, forward references, circular/invalid references, warnings and GIS export.

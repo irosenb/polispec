@@ -115,7 +115,7 @@
     </div>
     <dialog id="reference">
         <div class="dialog-head">
-            <div><span class="section-label">POLISPEC 0.2</span>
+            <div><span class="section-label">POLISPEC 0.3</span>
                 <h2>Language reference</h2>
             </div><button id="closeRef" class="icon-btn">Close</button>
         </div>
@@ -131,7 +131,11 @@
                     <dd>width, depth (length or auto); optional padding (default approximately 16.4 ft (5 m) for auto dimensions), latitude and
                         longitude of site center.</dd>
                     <dt>building, street, park, plaza, station</dt>
-                    <dd>Each has a unique quoted name, width, depth and one placement.</dd>
+                    <dd>Each has a unique quoted name, width, depth and one placement. Streets may use length instead of depth.</dd>
+                    <dt>crosses: "Main Street" at 200 ft</dt>
+                    <dd>Centers a cross street 200 feet along the reference street's bearing. Omit the offset for its midpoint; negative offsets go the opposite way. Cross streets default to perpendicular.</dd>
+                    <dt>angle: 42 deg</dt>
+                    <dd>Street bearing clockwise from north. 0° = north-south; 90° = east-west. Explicit angles override perpendicular alignment.</dd>
                     <dt>at: center</dt>
                     <dd>Anchors an object to the site center.</dd>
                     <dt>east_of: "Main Street" by 15 ft</dt>
@@ -171,7 +175,7 @@
                 <p>Supply site latitude and longitude to export approximate WGS84 footprint polygons via GeoJSON for
                     QGIS. The example coordinates are illustrative, not real parcels. No live OSM import yet.</p>
                 <h3>Diagnostics</h3>
-                <p>Missing references and circular dependencies stop compilation. Footprint overlaps and boundary or
+                <p>Missing references and circular dependencies stop compilation. Street intersections are allowed. Other footprint overlaps and boundary or
                     specified zoning exceedances are warnings.</p>
             </div>
         </div>

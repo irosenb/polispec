@@ -1,10 +1,10 @@
 # Polispec Language Specification
 
-**Status:** Draft for review · **Language version:** 0.2 · **Specification revision:** 1
+**Status:** Draft for review · **Language version:** 0.3 · **Specification revision:** 2
 
 Polispec is a declarative, relational, unit-aware language for describing the built environment. Its primary subject is the relationship between spatial objects, rather than the sequence of drawing commands used to construct them.
 
-Part I specifies the supported v0.2 language and its semantics. Part II records proposed design rules and syntax for subsequent versions. The proposals are not yet supported by the compiler and may change through review.
+Part I specifies the supported v0.3 language and its semantics. Part II records proposed design rules and syntax for subsequent versions. The proposals are not yet supported by the compiler and may change through review.
 
 ## 1. Design principles
 
@@ -16,7 +16,7 @@ Part I specifies the supported v0.2 language and its semantics. Part II records 
 6. **Model before renderer.** The language produces a semantic city model. Web, GIS, CAD, and other viewers are interchangeable consumers of that model.
 7. **Explicit uncertainty.** Planning metrics are estimates unless accompanied by the required data and regulatory definitions. Missing data, unsatisfied constraints, and approximations must be visible.
 
-# Part I — Implemented language (v0.2)
+# Part I — Implemented language (v0.3)
 
 ## 2. Document structure
 
@@ -46,9 +46,9 @@ city "Station District":
         south_of: "Library" by 8 m
 ~~~
 
-A source file uses UTF-8 text. The recommended file extension is .polispec; the v0.2 browser compiler also accepts source text directly. No file-system imports are defined.
+A source file uses UTF-8 text. The recommended file extension is .polispec; the v0.3 browser compiler also accepts source text directly. No file-system imports are defined.
 
-The legacy form takes one root-level building, site and optional zoning block, without a city wrapper. The building defaults to the site's width and depth and to center placement if omitted; its name may be omitted. Legacy programs remain valid in v0.2. New programs should use the city form.
+The legacy form takes one root-level building, site and optional zoning block, without a city wrapper. The building defaults to the site's width and depth and to center placement if omitted; its name may be omitted. Legacy programs remain valid in v0.3. New programs should use the city form.
 
 ## 3. Lexical conventions and grammar
 
@@ -86,7 +86,8 @@ member           = property | child_block ;
 child_block      = ("podium" | "tower" | "facade" | "residential"), block_body ;
 property         = identifier, ":", value_text, NEWLINE ;
 placement        = "at", ":", "center" |
-                   direction, ":", name, "by", gap ;
+                   direction, ":", name, "by", gap |
+                   "crosses", ":", name, ["at", signed_length] ;
 direction        = "north_of" | "south_of" | "east_of" | "west_of" ;
 variable_ref     = "$", identifier ;
 name             = double_quoted_text | single_quoted_text ;
@@ -130,19 +131,19 @@ Exactly one site is required. Zoning is optional and can appear at most once.
 
 Latitude and longitude must be supplied together or omitted together. They are the geographic anchor of the site's center. The site is a rectangular study envelope, not a cadastral parcel or legal boundary.
 
-For a city site, either or both dimensions may be set to auto. Resolve all objects, including repeated objects, before calculating the site dimensions. For an automatic width, use twice the maximum of abs(object.x) + object.width / 2 across all objects, plus twice the padding. For depth, use the analogous y/depth formula. The site stays centered at the original origin, including its geographic anchor, and fixed axes retain their declared dimensions. Padding defaults to 5 m, is permitted only if at least one axis is automatic, and applies only to automatic axes. A resolved dimension greater than 100,000 ft is an error. Auto is not available in the legacy root-level form because its building dimensions may depend on site dimensions. Automatic sizing does not move objects or eliminate overlaps. All derived metrics and export operations use the resolved site dimensions.
+For a city site, either or both dimensions may be set to auto. Resolve all objects, including repeated objects, before calculating the site dimensions. For an automatic width, use twice the maximum of abs(object.x) + object.width / 2 across all objects, plus twice the padding, replacing object.width / 2 with the eastward projected half-extent for angled streets. For depth, use the analogous y/southward projected half-extent formula. The site stays centered at the original origin, including its geographic anchor, and fixed axes retain their declared dimensions. Padding defaults to 5 m, is permitted only if at least one axis is automatic, and applies only to automatic axes. A resolved dimension greater than 100,000 ft is an error. Auto is not available in the legacy root-level form because its building dimensions may depend on site dimensions. Automatic sizing does not move objects or eliminate overlaps. All derived metrics and export operations use the resolved site dimensions.
 
 ### 5.2 Spatial objects
 
 | Kind | Supported geometry | Additional blocks |
 | --- | --- | --- |
 | building | Rectangular envelope with stacked floor segments | podium, tower, facade, residential |
-| street | Ground rectangle | None |
+| street | Oriented ground rectangle with width and longitudinal depth or length | None |
 | park | Ground rectangle | None |
 | plaza | Ground rectangle | None |
 | station | Ground rectangle | None |
 
-Every city object must have a unique quoted name across all spatial kinds, width and depth (1–100,000 ft), and exactly one placement. All non-building objects have zero modeled height. Streets are not network edges, and stations do not yet contain platforms, lines or service data.
+Every city object must have a unique quoted name across all spatial kinds, width and depth (1–100,000 ft), and exactly one placement. All non-building objects have zero modeled height. Streets can intersect geometrically but are not routable network edges, and stations do not yet contain platforms, lines or service data.
 
 ### 5.3 Building properties
 
@@ -172,7 +173,7 @@ The building-level setback applies on all four sides. Segment setbacks are cumul
 
 ## 6. Spatial relationships
 
-A city's objects form a named spatial dependency graph. Site center is its implicit anchor at local (0, 0). Local x increases eastward, y southward, and z upwards. Objects are axis-aligned in v0.2.
+A city's objects form a named spatial dependency graph. Site center is its implicit anchor at local (0, 0). Local x increases eastward, y southward, and z upwards. Non-street objects are axis-aligned. Streets may have a bearing.
 
 | Placement | Definition |
 | --- | --- |
@@ -186,12 +187,20 @@ Gaps measure **declared envelope edges**, not the setback building footprint, an
 
 For an object B east of A, for example:
 
-    B.x = A.x + (A.width + B.width) / 2 + gap
+    B.x = A.x + A.eastHalfExtent + B.eastHalfExtent + gap
     B.y = A.y
 
-The other directions use the analogous equation and the appropriate sign. A named reference can point to any spatial object in the same city, including an object generated by a repeat. Forward references are allowed. Missing names and cycles are errors. Multiple placements on one object are errors; v0.2 is a directed dependency resolver, not a simultaneous constraint solver.
+For axis-aligned rectangles the half-extents are half the width and depth. For rotated streets they are the half-extents of the axis-aligned bounding envelope. The other directions use the analogous equation and the appropriate sign. A named reference can point to any spatial object in the same city, including an object generated by a repeat. Forward references are allowed. Missing names and cycles are errors. Multiple placements on one object are errors; v0.3 is a directed dependency resolver, not a simultaneous constraint solver.
 
-Overlapping envelopes and envelopes extending outside the site are warnings, not errors. Touching edges are not overlaps. Geometry is never moved silently to satisfy an overlap or zoning check.
+### 6.1 Street bearings and intersections
+
+A street accepts either `length` or `depth` (not both) for its longitudinal dimension. Its width is perpendicular to that dimension. A finite `angle` in `deg` is a compass bearing, normalized modulo 360°, clockwise from north. Without an explicit bearing, a street is oriented north–south unless it has a crossing placement.
+
+The street-only placement `crosses: "Main Street"` sets the new street's center equal to the referenced street's centerline midpoint. An optional signed length, as in `crosses: "Main Street" at -200 ft`, moves its center along the referenced street's bearing; negative values move backward. The offset must lie within the referenced street's finite length. If no explicit angle is given, a crossing street's bearing is 90° clockwise from the referenced bearing. A parallel crossing or a non-street reference is an error. Crossings resolve via the same named dependency graph as other placements. A street cannot specify two placements.
+
+Overlap tests use oriented rectangular footprints via separating axes; boundary tests and auto sizing use projected half-extents. Street–street overlaps are permitted when their nonparallel finite centerlines intersect. Parallel overlapping strips, buildings overlapping streets, and other overlapping footprints create warnings. Touching edges are not overlaps. Ground geometry remains separate rectangles; no polygon union, junction topology, lane routing or grade separation is implied.
+
+Overlapping footprints and footprints extending outside the site are warnings, not errors. Geometry is never moved silently to satisfy an overlap or zoning check.
 
 ## 7. Definitions and repetitions
 
@@ -199,7 +208,7 @@ Overlapping envelopes and envelopes extending outside the site are warnings, not
 
 One optional city-level variables block defines scalar text values by identifier. References use a dollar prefix, for example $building_width. Substitution precedes property validation; an alias may reference another variable declared later. Names inside quotes are literal and are not interpolated. Unknown or circular variables are errors.
 
-Variables in v0.2 are textual substitutions, not evaluated expressions. The expected type belongs to the consuming property.
+Variables in v0.3 are textual substitutions, not evaluated expressions. The expected type belongs to the consuming property.
 
 ### 7.2 Types
 
@@ -255,7 +264,7 @@ When count exceeds one, an explicit name pattern must include {index}. The defau
 
 When anchored to a named object, the first building is placed one gap away in the chosen direction. When anchored to center, the first building is centered. Each later building is positioned relative to the previous building, using the same direction and gap. Generated names must be unique in the city.
 
-Instead of direction and spacing, the repeat may use exactly one relationship of the form east_of: previous by 3 m (or one of the other cardinal directions). The two forms cannot be combined. Inline repeats without a type must provide their own building properties. Nested repeats, grids, conditional generation, arbitrary iteration, and index arithmetic are not supported in v0.2.
+Instead of direction and spacing, the repeat may use exactly one relationship of the form east_of: previous by 3 m (or one of the other cardinal directions). The two forms cannot be combined. Inline repeats without a type must provide their own building properties. Nested repeats, automatic grid generation, conditional generation, arbitrary iteration, and index arithmetic are not supported in v0.3. Street grids may be declared explicitly using crossings and bearings.
 
 The city may contain no more than 100 spatial objects after expansion, including explicitly declared objects.
 
@@ -291,17 +300,17 @@ Metrics are conceptual estimates, not survey-grade geometry, construction quanti
 
 The model contains site dimensions and anchor, spatial objects, named placement references, building floors and segments, metrics and checks. It retains object names and relationships alongside resolved coordinates. The language does not require a particular renderer.
 
-The v0.2 GeoJSON adapter requires a geographic anchor and emits a FeatureCollection with a closed Polygon for each spatial object. For buildings it exports the lowest floor footprint; for other objects the declared rectangle. Each feature includes name, kind, height in meters, floor count, use and placement metadata. Coordinates are longitude, latitude in WGS84, using an approximate local equirectangular calculation. The result can be opened as a vector layer in QGIS. Large-area, antimeridian-crossing or survey-grade work needs more robust projection and geometry handling.
+The v0.3 GeoJSON adapter requires a geographic anchor and emits a FeatureCollection with a closed Polygon for each spatial object. For buildings it exports the lowest floor footprint; for other objects the declared rectangle, rotated by its street bearing where applicable. Each feature includes name, kind, height in meters, floor count, use and placement metadata; streets also include angle_deg. Coordinates are longitude, latitude in WGS84, using an approximate local equirectangular calculation. The result can be opened as a vector layer in QGIS. Large-area, antimeridian-crossing or survey-grade work needs more robust projection and geometry handling.
 
-There is no live OpenStreetMap input, GeoJSON import, arbitrary polygon support, projected CRS engine or QGIS plugin in v0.2.
+There is no live OpenStreetMap input, GeoJSON import, arbitrary polygon support, projected CRS engine or QGIS plugin in the main v0.3 compiler.
 
 ### 9.3 Wavefront OBJ export
 
-The massing adapter emits Wavefront OBJ with one named mesh per spatial object. Building geometry is a closed, outward-oriented rectangular mass following segment setbacks and elevations. Ground objects are upward-facing flat quadrilaterals. The site boundary and individual floor slabs are not emitted.
+The massing adapter emits Wavefront OBJ with one named mesh per spatial object. Building geometry is a closed, outward-oriented rectangular mass following segment setbacks and elevations. Ground objects are upward-facing flat quadrilaterals; rotated street footprints preserve their bearing. Intersections retain separate coplanar faces. The site boundary and individual floor slabs are not emitted.
 
 The detailed adapter preserves those shells and assigns the declared segment materials with physical-scale UV coordinates. It adds named exterior façade panel meshes with glazing and frame geometry based on segment floor count, dimensions, use and material. These are conceptual applied window panels, not apertures or detailed assemblies; parking segments omit windows. A 20,000-window limit bounds detailed exports. The companion MTL and deterministic procedural PNG textures travel in the same ZIP; extract them together to resolve relative material paths.
 
-Coordinates are local to site center in a right-handed coordinate frame (X east, Y north, Z up). The default API unit is meters; feet are optional. The web viewer uses its selected display unit. OBJ has no standardized unit metadata, so the unit is recorded in a comment and must be selected correctly at import. A geographic anchor is not required. This is a geometry exchange format, not a semantic city-model round trip. No new source-language syntax is introduced.
+Coordinates are local to site center in a right-handed coordinate frame (X east, Y north, Z up). The default API unit is meters; feet are optional. The web viewer uses its selected display unit. OBJ has no standardized unit metadata, so the unit is recorded in a comment and must be selected correctly at import. A geographic anchor is not required. This is a geometry exchange format, not a semantic city-model round trip. The exporter does not introduce additional source-language syntax.
 
 # Part II — Proposed language evolution (not implemented)
 
@@ -318,7 +327,7 @@ width: "Library".width * 2
 floor_height: $standard_floor_height + 0.5 m
 ~~~
 
-These are proposals, not valid v0.2 examples. A future type system should reject incompatible addition/subtraction, support dimensionless scaling, and explicitly define products and quotients (length × length = area). Property references must be resolvable without mutating the referenced object. Distinguish authored attributes from derived attributes such as height and GFA. Cyclic dependencies are errors unless a separately specified constraint system can solve them.
+These are proposals, not valid v0.3 examples. A future type system should reject incompatible addition/subtraction, support dimensionless scaling, and explicitly define products and quotients (length × length = area). Property references must be resolvable without mutating the referenced object. Distinguish authored attributes from derived attributes such as height and GFA. Cyclic dependencies are errors unless a separately specified constraint system can solve them.
 
 ### 10.2 Collections and scoped generation
 
@@ -364,4 +373,4 @@ Core compilation should remain deterministic and work without internet access gi
 
 No proposal becomes implemented language merely by appearing here. A change should define syntax, semantics, units, scope, errors and compatibility impact, then add executable examples and regression tests. Update this specification and the compiler together when behavior changes.
 
-The v0.2 web viewer is the reference demonstration, not the definition of Polispec.
+The v0.3 web viewer is the reference demonstration, not the definition of Polispec.

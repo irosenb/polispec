@@ -82,7 +82,10 @@ function updateMetrics() {
     const checks=element('checks');checks.replaceChildren();
     for(const object of model.objects){
         const placement=object.placement;
-        const relationship=placement.direction==='center'?'Site center':placement.direction.replaceAll('_',' ')+' '+placement.reference+' · '+formatNumber(placement.distance*lengthFactor,1)+' '+displayUnit;
+        const relationship = placement.direction === 'center' ? 'Site center'
+            : placement.direction === 'crosses'
+                ? 'Crosses ' + placement.reference + ' · offset ' + formatNumber(placement.distance * lengthFactor, 1) + ' ' + displayUnit + ' · ' + formatNumber(object.angle, 1) + '°'
+                : placement.direction.replaceAll('_',' ') + ' ' + placement.reference + ' · ' + formatNumber(placement.distance * lengthFactor, 1) + ' ' + displayUnit;
         addDetailRow(checks,object.name,relationship);
     }
     for(const check of model.checks){

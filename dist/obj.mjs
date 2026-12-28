@@ -1,6 +1,7 @@
 // Wavefront OBJ exchange adapter. The original massing API remains compatible.
 // Detailed exports add UVs, material assignments and separate façade meshes.
 import { addFacadePanels } from './facades.mjs';
+import { footprintCorners } from './geometry.mjs';
 const feetPerMeter = 3.280839895;
 
 function formatCoordinate(value) {
@@ -84,7 +85,10 @@ export function toOBJ(model, { unit = 'm', detailed = false, materialLibrary = '
     for (const [objectIndex, object] of model.objects.entries()) {
         beginObject(object, objectIndex);
         if (object.type !== 'building') {
-            addFace(addRing(object, object.width, object.depth, 0), object.type);
+            const corners = footprintCorners(object);
+            const ring = [corners[3], corners[2], corners[1], corners[0]]
+                .map(([east, south, elevation]) => addVertex([east, -south, elevation]));
+            addFace(ring, object.type);
             continue;
         }
 

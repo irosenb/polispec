@@ -28,6 +28,26 @@ jobs:
         run: npm test
       - name: Include license in published files
         run: cp LICENSE dist/LICENSE
+      - name: Check out optional OpenStreetMap experiment
+        id: osm_checkout
+        continue-on-error: true
+        uses: actions/checkout@v6
+        with:
+          ref: experimental/openstreetmap
+          path: .osm-preview
+          persist-credentials: false
+      - name: Test experimental branch
+        id: osm_tests
+        if: steps.osm_checkout.outcome == 'success'
+        continue-on-error: true
+        working-directory: .osm-preview
+        run: npm test
+      - name: Include tested OpenStreetMap preview
+        if: steps.osm_tests.outcome == 'success'
+        run: |
+          mkdir -p dist/experiments/openstreetmap
+          cp -R .osm-preview/dist/. dist/experiments/openstreetmap/
+          cp .osm-preview/LICENSE dist/experiments/openstreetmap/LICENSE
       - name: Upload website
         uses: actions/upload-pages-artifact@v4
         with:
