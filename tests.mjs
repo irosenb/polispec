@@ -9,6 +9,12 @@ test('all examples compile cleanly', () => {
         assert.deepEqual(result.diagnostics, [], name);
     }
 });
+test('built-in examples use imperial lengths and areas', () => {
+    for (const [name, source] of Object.entries(examples)) {
+        assert.match(source, /\b\d+(?:\.\d+)? ft\b/, name);
+        assert.doesNotMatch(source, /\b\d+(?:\.\d+)? (?:m|sqm)\b/, name);
+    }
+});
 test('the original tower retains its exact metrics', () => {
     const { model } = compile(examples['West Park Tower']);
     assert.equal(model.floors.length, 21);
@@ -22,8 +28,8 @@ test('east and north placements measure gaps between object edges', () => {
     const square = model.objects.find(object => object.name === 'Station Square');
     const street = model.objects.find(object => object.name === 'Main Street');
     const tower = model.objects.find(object => object.name === 'Market Tower');
-    assert.ok(Math.abs(square.x - square.width/2 - street.x - street.width/2 - 4*3.280839895)<1e-8);
-    assert.ok(Math.abs(square.y - square.depth/2 - tower.y - tower.depth/2 - 12*3.280839895)<1e-8);
+    assert.ok(Math.abs(square.x - square.width/2 - street.x - street.width/2 - 13)<1e-8);
+    assert.ok(Math.abs(square.y - square.depth/2 - tower.y - tower.depth/2 - 40)<1e-8);
     assert.equal(tower.x,square.x);
 });
 test('forward references are resolved independent of declaration order', () => {
@@ -47,13 +53,13 @@ test('forward references are resolved independent of declaration order', () => {
     assert.equal(compile(source.replace('plaza "B"','plaza "A"')).model,null);
 });
 test('overlap, boundary and zoning failures are warnings', () => {
-    const overlap = compile(examples['Station district'].replace('width: 34 m','width: 52 m'));
+    const overlap = compile(examples['Station district'].replace('width: 110 ft','width: 170 ft'));
     assert.ok(overlap.model);
     assert.ok(overlap.diagnostics.some(diagnostic=>diagnostic.message.includes('overlaps')));
     const zoning=compile(examples['West Park Tower'].replace('235 ft','100 ft'));
     assert.ok(zoning.model);
     assert.equal(zoning.diagnostics[0].severity,'warning');
-    const boundary=compile(examples['Civic block'].replace('by 10 m','by 300 m'));
+    const boundary=compile(examples['Civic block'].replace('by 30 ft','by 1000 ft'));
     assert.ok(boundary.diagnostics.some(diagnostic=>diagnostic.message.includes('outside')));
 });
 test('invalid values, indentation, and setbacks fail safely', () => {
@@ -92,9 +98,9 @@ test('repeat rows resolve against the named street and previous buildings', () =
     assert.equal(east[1].placement.reference, east[0].name);
     assert.equal(west[1].placement.reference, west[0].name);
     const edgeGap = (first, second) => Math.abs(second.x - first.x) - (first.width + second.width) / 2;
-    assert.ok(Math.abs(edgeGap(street, east[0]) / 3.280839895 - 6) < 1e-8);
-    assert.ok(Math.abs(edgeGap(east[0], east[1]) / 3.280839895 - 6) < 1e-8);
-    assert.ok(Math.abs(edgeGap(west[0], west[1]) / 3.280839895 - 6) < 1e-8);
+    assert.ok(Math.abs(edgeGap(street, east[0]) - 20) < 1e-8);
+    assert.ok(Math.abs(edgeGap(east[0], east[1]) - 20) < 1e-8);
+    assert.ok(Math.abs(edgeGap(west[0], west[1]) - 20) < 1e-8);
     assert.ok(east[4].x > east[0].x);
     assert.ok(west[4].x < west[0].x);
 });
@@ -112,16 +118,16 @@ test('template and per-instance overrides are independent', () => {
 });
 test('variables alter all matching objects and spacing, including count', () => {
     const source = examples['Repeatable neighborhood']
-        .replace('apartment_width: 25 m', 'apartment_width: 20 m')
+        .replace('apartment_width: 80 ft', 'apartment_width: 65 ft')
         .replace('buildings_per_row: 5', 'buildings_per_row: 3')
-        .replace('building_gap: 6 m', 'building_gap: 9 m');
+        .replace('building_gap: 20 ft', 'building_gap: 30 ft');
     const { model } = compile(source);
     assert.equal(model.objects.length, 9);
     const east = model.objects.find(object => object.name === 'East Apartment 2');
     const west = model.objects.find(object => object.name === 'West Apartment 3');
-    assert.ok(Math.abs(east.width / 3.280839895 - 20) < 1e-8);
-    assert.ok(Math.abs(west.width / 3.280839895 - 20) < 1e-8);
-    assert.ok(Math.abs(east.placement.distance / 3.280839895 - 9) < 1e-8);
+    assert.ok(Math.abs(east.width - 65) < 1e-8);
+    assert.ok(Math.abs(west.width - 65) < 1e-8);
+    assert.ok(Math.abs(east.placement.distance - 30) < 1e-8);
 });
 test('inline repeats support previous relationships and center anchor', () => {
     const source = `city "Inline":
@@ -157,7 +163,7 @@ test('invalid repetition and definitions fail with source line diagnostics', () 
         [source.replace('spacing: $building_gap','spacing: -4 m'), 'Repeat spacing'],
         [source.replace('start_at: "Main Street"','start_at: "Unknown"'), 'Unknown spatial reference'],
         [source.replace('width: $apartment_width','width: $unknown'), 'Unknown variable'],
-        [source.replace('apartment_width: 25 m','apartment_width: $apartment_depth').replace('apartment_depth: 30 m','apartment_depth: $apartment_width'), 'Circular variable'],
+        [source.replace('apartment_width: 80 ft','apartment_width: $apartment_depth').replace('apartment_depth: 100 ft','apartment_depth: $apartment_width'), 'Circular variable'],
         [source.replace('name: "West Apartment {index}"','name: "East Apartment {index}"'), 'unique name']
     ];
     for (const [invalidSource, expectedMessage] of invalidCases) {
@@ -371,8 +377,8 @@ test('detailed export has a self-contained ZIP with all referenced materials and
 
 test('automatic site dimensions enclose repeat rows and grow with the count', () => {
     const source = examples['Repeatable neighborhood']
-        .replace('width: 450 m', 'width: auto')
-        .replace('depth: 160 m', 'depth: auto');
+        .replace('width: 1500 ft', 'width: auto')
+        .replace('depth: 525 ft', 'depth: auto');
     const first = compile(source);
     const expanded = compile(source.replace('buildings_per_row: 5', 'buildings_per_row: 8'));
     for (const result of [first, expanded]) {
@@ -393,27 +399,27 @@ test('automatic site dimensions enclose repeat rows and grow with the count', ()
 });
 
 test('auto site supports independent axes, padding and preserved fixed-axis warnings', () => {
-    const source = examples['Civic block'].replace('width: 200 m', 'width: auto\n        padding: 0 m');
+    const source = examples['Civic block'].replace('width: 650 ft', 'width: auto\n        padding: 0 m');
     const {model, diagnostics} = compile(source);
     assert.deepEqual(diagnostics, []);
     assert.equal(model.site.autoWidth, true);
     assert.equal(model.site.autoDepth, false);
     assert.equal(model.site.padding, 0);
-    assert.ok(Math.abs(model.site.depth - 160 * 3.280839895) < 1e-8);
+    assert.ok(Math.abs(model.site.depth - 525) < 1e-8);
     const padded = compile(source.replace('padding: 0 m', 'padding: 10 m')).model;
     assert.ok(Math.abs(padded.site.width - model.site.width - 20 * 3.280839895) < 1e-8);
     assert.equal(padded.site.depth, model.site.depth);
-    const narrow = compile(source.replace('depth: 160 m', 'depth: 20 m'));
+    const narrow = compile(source.replace('depth: 525 ft', 'depth: 20 m'));
     assert.ok(narrow.diagnostics.some(diagnostic => diagnostic.severity === 'warning' && diagnostic.message.includes('outside')));
 });
 
 test('auto site rejects invalid padding, legacy circular sizing and excessive extents', () => {
     const example = examples['Civic block'];
     const cases = [
-        example.replace('width: 200 m', 'width: auto\n        padding: -5 m'),
-        example.replace('width: 200 m', 'width: 200 m\n        padding: 5 m'),
+        example.replace('width: 650 ft', 'width: auto\n        padding: -5 m'),
+        example.replace('width: 650 ft', 'width: 650 ft\n        padding: 5 ft'),
         examples['West Park Tower'].replace('width: 100 ft', 'width: auto'),
-        example.replace('width: 200 m', 'width: auto\n        padding: 49999 ft')
+        example.replace('width: 650 ft', 'width: auto\n        padding: 49999 ft')
     ];
     for (const source of cases) assert.equal(compile(source).model, null);
 });

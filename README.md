@@ -19,31 +19,31 @@ Use the 3D, top and elevation views to explore the result. You can also see esti
 
 ## Describe places, not coordinates
 
-For example, imagine a library located eight meters north of a public square. The following Polispec code describes the square, the library and their relationship:
+For example, imagine a library located 25 feet north of a public square. The following Polispec code describes the square, the library and their relationship:
 
 ```polispec
 city "Civic Block":
     site:
-        width: 200 m
-        depth: 160 m
+        width: 650 ft
+        depth: 525 ft
     plaza "Civic Square":
-        width: 40 m
-        depth: 40 m
+        width: 130 ft
+        depth: 130 ft
         at: center
     building "Library":
-        width: 40 m
-        depth: 25 m
-        north_of: "Civic Square" by 8 m
+        width: 130 ft
+        depth: 80 ft
+        north_of: "Civic Square" by 25 ft
         tower:
             floors: 3
-            floor_height: 4 m
+            floor_height: 13 ft
             use: community
             material: timber
 ```
 
-Here, `at: center` places the square in the middle of the site. `north_of: "Civic Square" by 8 m` places the library eight meters from the square's edge. If you change the size of the square, the library moves to preserve that distance.
+Here, `at: center` places the square in the middle of the site. `north_of: "Civic Square" by 25 ft` places the library 25 feet from the square's edge. If you change the size of the square, the library moves to preserve that distance.
 
-Polispec uses familiar planning terms and supports both metric and imperial units. You can describe building heights using floor counts and floor heights, add podiums and towers, specify materials and setbacks, and set an indicative maximum height or floor area ratio.
+Polispec uses familiar planning terms and defaults to imperial units (feet and square feet), with metric units also supported. You can describe building heights using floor counts and floor heights, add podiums and towers, specify materials and setbacks, and set an indicative maximum height or floor area ratio.
 
 ## Design an entire neighborhood
 
@@ -52,22 +52,22 @@ Instead of describing each building individually, you can define a building type
 ```polispec
 city "Repeatable Neighborhood":
     variables:
-        apartment_width: 25 m
+        apartment_width: 80 ft
         row_count: 5
-        gap: 6 m
+        gap: 20 ft
     site:
-        width: 450 m
-        depth: 160 m
+        width: 1500 ft
+        depth: 525 ft
     street "Main Street":
-        width: 16 m
-        depth: 140 m
+        width: 50 ft
+        depth: 460 ft
         at: center
     type "Midrise":
         width: $apartment_width
-        depth: 30 m
+        depth: 100 ft
         tower:
             floors: 6
-            floor_height: 3 m
+            floor_height: 10 ft
             material: brick
     repeat $row_count buildings of "Midrise":
         name: "Apartment {index}"
@@ -75,7 +75,7 @@ city "Repeatable Neighborhood":
         direction: east
         spacing: $gap
     building "Corner Apartments" of "Midrise":
-        north_of: "Apartment 2" by 8 m
+        north_of: "Apartment 2" by 25 ft
         tower:
             floors: 9
 ```
@@ -84,7 +84,7 @@ In this example:
 
 - **Variables** hold shared values, such as building width, the number of buildings and the gap between them.
 - A **type** defines a reusable midrise building.
-- A **repeat** places five copies of that building east of Main Street, with six meters between them.
+- A **repeat** places five copies of that building east of Main Street, with 20 feet between them.
 - **Corner Apartments** uses the same building type but increases its height to nine floors.
 
 Changing `row_count` from 5 to 6 adds another apartment building. The same approach can be used to create rows of buildings on opposite sides of a street.
@@ -97,10 +97,10 @@ If you don't know how large your site needs to be, Polispec can calculate its di
 site:
     width: auto
     depth: auto
-    padding: 10 m
+    padding: 30 ft
 ```
 
-Here, Polispec sizes the site to contain the model with at least ten meters of extra space along each edge. You can also fix one dimension and let the other adjust automatically. This does not change the positions of objects or resolve overlaps.
+Here, Polispec sizes the site to contain the model with at least 30 feet of extra space along each edge. You can also fix one dimension and let the other adjust automatically. This does not change the positions of objects or resolve overlaps.
 
 ## Export your work
 
@@ -112,7 +112,7 @@ Polispec is intended to work alongside existing planning and design tools, not r
 | **Textured OBJ** | Exports 3D geometry with conceptual façades, windows and materials for Rhino or other compatible 3D modeling software. |
 | **Massing OBJ** | Exports simplified building shapes for quick massing and volumetric studies. |
 
-Select **Download** in the editor to choose an export format. For OBJ files, select metric or imperial units before exporting. Extract the textured OBJ ZIP together with its materials and textures, then import the OBJ with matching units and enable a textured or rendered view.
+Select **Download** in the editor to choose an export format. For OBJ files, select imperial or metric units before exporting. Extract the textured OBJ ZIP together with its materials and textures, then import the OBJ with matching units and enable a textured or rendered view.
 
 ## What Polispec can do today
 
@@ -131,7 +131,7 @@ Future directions include more flexible geometry, real-world geographic data, Op
 
 The [language specification](SPEC.md) explains the full supported syntax, how spatial relationships are resolved, how units work and the proposed directions for future versions.
 
-Polispec files use the `.polispec` extension. Indent with four spaces per level, put object names in quotation marks, and use explicit units such as `m` or `ft`. Each named object has a unique name, dimensions and a placement. References to objects may appear before their definitions.
+Polispec files use the `.polispec` extension. Indent with four spaces per level, put object names in quotation marks, and use explicit units such as `ft` or `m`. Each named object has a unique name, dimensions and a placement. References to objects may appear before their definitions.
 
 Repeats support north, south, east and west, and the current compiler supports up to 100 spatial objects in a scene. Arithmetic, nested loops, arbitrary rotation and irregular polygons are not yet supported.
 
@@ -158,7 +158,7 @@ Open `http://localhost:8000` in your browser to use the local editor.
 
 ### Export API
 
-The API supports `toOBJ(model, { unit: 'm', detailed: true })` for material-linked OBJ text, and `createOBJPackage(model, { unit: 'm', filename: 'model' })` in `dist/obj-package.mjs` for the self-contained ZIP. Use `'ft'` for feet. The original `toOBJ(model)` still returns plain geometry. Detailed export is limited to 20,000 windows. See the [language specification](SPEC.md) for model semantics and limitations.
+The API supports `toOBJ(model, { unit: 'ft', detailed: true })` for material-linked OBJ text, and `createOBJPackage(model, { unit: 'ft', filename: 'model' })` in `dist/obj-package.mjs` for the self-contained ZIP. Use `'m'` for meters. The original `toOBJ(model)` still returns plain geometry in meters for API compatibility. Detailed export is limited to 20,000 windows. See the [language specification](SPEC.md) for model semantics and limitations.
 
 ## Contributing
 

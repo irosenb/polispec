@@ -87,8 +87,8 @@
                 <div class="metrics-heading">
                     <h2>Development metrics</h2>
                     <div class="unit-controls">
-                        <button data-unit="ft">Imperial</button>
-                        <button data-unit="m" class="selected">Metric</button>
+                        <button data-unit="ft" class="selected">Imperial</button>
+                        <button data-unit="m">Metric</button>
                     </div>
                 </div>
                 <div class="metrics">
@@ -128,14 +128,14 @@
                     <dt>city "Name"</dt>
                     <dd>Contains a site, optional zoning, and named spatial objects.</dd>
                     <dt>site</dt>
-                    <dd>width, depth (length or auto); optional padding (default 5 m for auto dimensions), latitude and
+                    <dd>width, depth (length or auto); optional padding (default approximately 16.4 ft (5 m) for auto dimensions), latitude and
                         longitude of site center.</dd>
                     <dt>building, street, park, plaza, station</dt>
                     <dd>Each has a unique quoted name, width, depth and one placement.</dd>
                     <dt>at: center</dt>
                     <dd>Anchors an object to the site center.</dd>
-                    <dt>east_of: "Main Street" by 5 m</dt>
-                    <dd>Aligns centers along the other axis, with a 5 m gap between edges. Also north_of, south_of,
+                    <dt>east_of: "Main Street" by 15 ft</dt>
+                    <dd>Aligns centers along the other axis, with a 15 ft gap between edges. Also north_of, south_of,
                         west_of. Forward references work; cycles are errors.</dd>
                 </dl>
             </div>
@@ -154,12 +154,12 @@
                     <dt>building "Corner" of "Midrise":</dt>
                     <dd>Instantiate the type with its own placement and optional property overrides.</dd>
                     <dt>repeat 8 buildings of "Midrise":</dt>
-                    <dd>Generate a row from a type. Set <code>direction: east</code>, <code>spacing: 6 m</code>, and
+                    <dd>Generate a row from a type. Set <code>direction: east</code>, <code>spacing: 20 ft</code>, and
                         optionally <code>start_at: "Main Street"</code>. Without an anchor, the first building starts at
                         site center. Use <code>name: "Apartment {index}"</code> for unique, one-based names.</dd>
                     <dt>repeat 8 buildings:</dt>
                     <dd>Define dimensions and a tower inline; use direction and spacing or
-                        <code>east_of: previous by 6 m</code>.</dd>
+                        <code>east_of: previous by 20 ft</code>.</dd>
                 </dl>
                 <p>Repeats expand to ordinary buildings, so any generated name can be referenced by other objects.
                     Nested loops are not yet supported.</p>

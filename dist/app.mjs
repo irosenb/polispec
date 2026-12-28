@@ -11,7 +11,7 @@ const exampleSelect = element('examples');
 const storageKey = 'polispec-source-v1';
 let currentModel = null;
 let compilationResult = null;
-let displayUnit = 'm';
+let displayUnit = 'ft';
 let compileTimer;
 let sourceChanged = false;
 for (const name of Object.keys(examples)) exampleSelect.add(new Option(name,name));

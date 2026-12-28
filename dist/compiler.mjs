@@ -32,21 +32,21 @@ export const examples = {
     'Repeatable neighborhood': `# Change one variable to reshape the entire row.
 city "Repeatable Neighborhood":
     variables:
-        apartment_width: 25 m
-        apartment_depth: 30 m
+        apartment_width: 80 ft
+        apartment_depth: 100 ft
         apartment_floors: 6
-        building_gap: 6 m
+        building_gap: 20 ft
         buildings_per_row: 5
 
     site:
-        width: 450 m
-        depth: 160 m
+        width: 1500 ft
+        depth: 525 ft
         latitude: 40.735
         longitude: -74.170
 
     street "Main Street":
-        width: 16 m
-        depth: 140 m
+        width: 50 ft
+        depth: 460 ft
         at: center
 
     type "Midrise":
@@ -54,7 +54,7 @@ city "Repeatable Neighborhood":
         depth: $apartment_depth
         tower:
             floors: $apartment_floors
-            floor_height: 3 m
+            floor_height: 10 ft
             use: residential
             material: brick
 
@@ -73,9 +73,9 @@ city "Repeatable Neighborhood":
             material: limestone
 
     park "Neighborhood Garden":
-        width: 22 m
-        depth: 25 m
-        north_of: "East Apartment 2" by 10 m
+        width: 70 ft
+        depth: 80 ft
+        north_of: "East Apartment 2" by 30 ft
 
     building "Corner Apartments" of "Midrise":
         south_of: "West Apartment 2" by $building_gap
@@ -85,60 +85,60 @@ city "Repeatable Neighborhood":
     'Station district': `# A district organized around transit and public space.
 city "Station District":
     site:
-        width: 300 m
-        depth: 240 m
+        width: 1000 ft
+        depth: 800 ft
         latitude: 40.735
         longitude: -74.170
 
     zoning:
         max_far: 6
-        max_height: 90 m
+        max_height: 300 ft
 
     street "Main Street":
-        width: 20 m
-        depth: 220 m
+        width: 65 ft
+        depth: 725 ft
         at: center
 
     station "Central Station":
-        width: 45 m
-        depth: 25 m
-        west_of: "Main Street" by 5 m
+        width: 150 ft
+        depth: 80 ft
+        west_of: "Main Street" by 16 ft
 
     plaza "Station Square":
-        width: 35 m
-        depth: 35 m
-        east_of: "Main Street" by 4 m
+        width: 115 ft
+        depth: 115 ft
+        east_of: "Main Street" by 13 ft
 
     building "Market Tower":
-        width: 38 m
-        depth: 38 m
-        north_of: "Station Square" by 12 m
+        width: 125 ft
+        depth: 125 ft
+        north_of: "Station Square" by 40 ft
         podium:
             floors: 3
-            floor_height: 4 m
+            floor_height: 13 ft
             use: commercial
             material: limestone
         tower:
             floors: 18
-            floor_height: 3.2 m
-            setback: 4 m
+            floor_height: 10.5 ft
+            setback: 13 ft
             use: residential
             material: glass
 
     building "Maple Court":
-        width: 46 m
-        depth: 32 m
-        south_of: "Central Station" by 14 m
+        width: 150 ft
+        depth: 105 ft
+        south_of: "Central Station" by 45 ft
         tower:
             floors: 7
-            floor_height: 3.2 m
+            floor_height: 10.5 ft
             use: residential
             material: brick
 
     park "Market Gardens":
-        width: 34 m
-        depth: 38 m
-        south_of: "Station Square" by 12 m`,
+        width: 110 ft
+        depth: 125 ft
+        south_of: "Station Square" by 40 ft`,
     'West Park Tower': `# The original single-building example still works.
 site:
     width: 100 ft
@@ -165,33 +165,33 @@ building "West Park Tower":
         unit_area: 800 sqft`,
     'Civic block': `city "Civic Block":
     site:
-        width: 200 m
-        depth: 160 m
+        width: 650 ft
+        depth: 525 ft
     plaza "Civic Square":
-        width: 40 m
-        depth: 40 m
+        width: 130 ft
+        depth: 130 ft
         at: center
     building "Library":
-        width: 40 m
-        depth: 25 m
-        north_of: "Civic Square" by 8 m
+        width: 130 ft
+        depth: 80 ft
+        north_of: "Civic Square" by 25 ft
         tower:
             floors: 3
-            floor_height: 4 m
+            floor_height: 13 ft
             use: community
             material: timber
     building "Housing":
-        width: 32 m
-        depth: 40 m
-        east_of: "Civic Square" by 10 m
+        width: 105 ft
+        depth: 130 ft
+        east_of: "Civic Square" by 30 ft
         tower:
             floors: 9
-            floor_height: 3 m
+            floor_height: 10 ft
             material: brick
     park "Civic Garden":
-        width: 35 m
-        depth: 40 m
-        west_of: "Civic Square" by 10 m`
+        width: 115 ft
+        depth: 130 ft
+        west_of: "Civic Square" by 30 ft`
 };
 
 // Keep grammar recognition separate from tree construction.

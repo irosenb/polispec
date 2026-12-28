@@ -11,7 +11,7 @@ export class Viewer {
         this.canvas = canvas;
         this.context = canvas.getContext('2d');
         this.model = null;
-        this.unit = 'm';
+        this.unit = 'ft';
         this.zoom = 1;
         this.yaw = -0.65;
         this.pitch = 0.60;
