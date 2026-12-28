@@ -392,6 +392,9 @@ function resolvePlacements(objects, reportIssue) {
         if (placement.direction === 'center') {
             object.x = 0;
             object.y = 0;
+        } else if (placement.direction === 'offset') {
+            object.x = placement.east;
+            object.y = -placement.north;
         } else {
             const reference = objectByName.get(placement.reference);
             if (!reference) {
@@ -502,7 +505,22 @@ export function compile(source) {
             const direction = placementProperties[0];
             const property = block.properties[direction];
             if (direction === 'at') {
-                if (property.value !== 'center') reportIssue(property.line, 'Only at: center is supported in this version.');
+                if (property.value !== 'center') {
+                    // Geographic input uses explicit east/north offsets from the site anchor.
+                    // This syntax is experimental and intentionally absent from the main branch.
+                    const offset = property.value.match(/^([+-]?\d+(?:\.\d+)?)\s*(ft|m)\s+east,\s*([+-]?\d+(?:\.\d+)?)\s*(ft|m)\s+north$/);
+                    if (!offset) {
+                        reportIssue(property.line, 'Use at: center or at: 100 ft east, -50 ft north.');
+                    } else {
+                        const east = Number(offset[1]) * (offset[2] === 'm' ? feetPerMeter : 1);
+                        const north = Number(offset[3]) * (offset[4] === 'm' ? feetPerMeter : 1);
+                        if (!Number.isFinite(east) || !Number.isFinite(north) || Math.abs(east) > 100000 || Math.abs(north) > 100000) {
+                            reportIssue(property.line, 'Geographic offsets must be finite and within 100,000 ft.');
+                        } else {
+                            placement = { direction: 'offset', east, north, line: property.line };
+                        }
+                    }
+                }
             } else if (direction === 'crosses') {
                 const crossing = property.value.match(/^["']([^"']+)["'](?:\s+at\s+([+-]?\d+(?:\.\d+)?)\s*(ft|m))?$/);
                 if (!crossing) {
@@ -571,7 +589,9 @@ export function compile(source) {
         if (!pass) reportIssue(zoning.properties[property].line, label + ' exceeds the specified maximum.', 'warning');
     }
     return { diagnostics, ast, model: {
-        name: city?.name || objects[0].name, site: { width, depth, area: siteArea, latitude, longitude, autoWidth, autoDepth, padding },
+        name: city?.name || objects[0].name,
+        ...(source.includes('# Data source: OpenStreetMap') ? { attribution: '© OpenStreetMap contributors (ODbL): https://www.openstreetmap.org/copyright' } : {}),
+        site: { width, depth, area: siteArea, latitude, longitude, autoWidth, autoDepth, padding },
         objects, buildings, floors, segments, height, area, far, checks,
         units: buildings.reduce((total, building) => total + building.units, 0)
     } };
@@ -591,7 +611,7 @@ export function toGeoJSON(model) {
         const normalizedLongitude = ((rawLongitude + 180) % 360 + 360) % 360 - 180;
         return [normalizedLongitude, latitude + northMeters / earthRadiusMeters * radiansToDegrees];
     }
-    return { type: 'FeatureCollection', features: model.objects.map(object => {
+    return { type: 'FeatureCollection', ...(model.attribution ? { attribution: model.attribution, license: 'https://opendatacommons.org/licenses/odbl/1-0/' } : {}), features: model.objects.map(object => {
         const footprint = object.floors[0] || object;
         const corners = footprintCorners({ ...object, width: footprint.width, depth: footprint.depth });
         const ring = [corners[3], corners[2], corners[1], corners[0], corners[3]];

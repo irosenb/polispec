@@ -8,7 +8,7 @@ const highlightedSource = element('highlight');
 const lineNumbers = element('lineNumbers');
 const viewer = new Viewer(element('scene'));
 const exampleSelect = element('examples');
-const storageKey = 'polispec-source-v1';
+const storageKey = 'polispec-osm-experimental-source-v1';
 let currentModel = null;
 let compilationResult = null;
 let displayUnit = 'ft';
@@ -83,6 +83,8 @@ function updateMetrics() {
     for(const object of model.objects){
         const placement=object.placement;
         const relationship = placement.direction === 'center' ? 'Site center'
+            : placement.direction === 'offset'
+                ? formatNumber(placement.east * lengthFactor, 1) + ' ' + displayUnit + ' east, ' + formatNumber(placement.north * lengthFactor, 1) + ' ' + displayUnit + ' north'
             : placement.direction === 'crosses'
                 ? 'Crosses ' + placement.reference + ' · offset ' + formatNumber(placement.distance * lengthFactor, 1) + ' ' + displayUnit + ' · ' + formatNumber(object.angle, 1) + '°'
                 : placement.direction.replaceAll('_',' ') + ' ' + placement.reference + ' · ' + formatNumber(placement.distance * lengthFactor, 1) + ' ' + displayUnit;
@@ -231,3 +233,14 @@ try{savedSource=localStorage.getItem(storageKey);}catch{}
 editor.value=savedSource??examples['Repeatable neighborhood'];
 exampleSelect.value=Object.keys(examples).find(name=>examples[name]===editor.value)||'';
 runCompilation();updateCursor();
+
+// The importer deliberately generates normal editable source instead of a hidden model.
+export function loadImportedSource(source) {
+    editor.value = source;
+    editor.scrollTop = 0;
+    editor.setSelectionRange(0, 0);
+    exampleSelect.value = '';
+    runCompilation();
+    updateCursor();
+    selectCamera('top');
+}

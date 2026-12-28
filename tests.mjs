@@ -523,3 +523,43 @@ test('GeoJSON and OBJ preserve rotated streets and upward-facing geometry', asyn
     const upwardNormal = (second[0]-first[0])*(third[1]-first[1])-(second[1]-first[1])*(third[0]-first[0]);
     assert.ok(upwardNormal > 0);
 });
+
+test('experimental OSM importer clips, orients, and compiles synthetic road segments', async () => {
+    const { osmToPolispec, syntheticStreetData, buildOverpassQuery } = await import('./dist/osm-import.mjs');
+    const area = {latitude:41.8819,longitude:-87.6278,radiusFeet:400};
+    const data = syntheticStreetData(area.latitude,area.longitude);
+    const result = osmToPolispec(data,{...area,synthetic:true});
+    assert.equal(result.segmentCount,3);
+    const {model,diagnostics} = compile(result.source);
+    assert.deepEqual(diagnostics,[]);
+    const main = model.objects.find(object => object.name.startsWith('Sample Main'));
+    const crossStreet = model.objects.find(object => object.name.startsWith('Sample Cross'));
+    const diagonal = model.objects.find(object => object.name.startsWith('Sample Diagonal'));
+    assert.ok(Math.abs(main.depth-800)<0.02);
+    assert.ok(Math.abs(main.angle)<1e-4);
+    assert.ok(Math.abs(crossStreet.angle-90)<1e-4);
+    assert.ok(Math.abs(crossStreet.y+100)<0.001);
+    assert.ok(Math.abs(diagonal.angle-45)<1e-4);
+    assert.equal(model.attribution,undefined);
+    assert.match(buildOverpassQuery(area.latitude,area.longitude,area.radiusFeet),/out geom;/);
+    assert.throws(()=>buildOverpassQuery(91,0,400),/projection/);
+});
+
+test('experimental OSM source and exports retain attribution, omit grade separation, and cap imports', async () => {
+    const { osmToPolispec, syntheticStreetData, maximumImportedSegments } = await import('./dist/osm-import.mjs');
+    const area = {latitude:41.8819,longitude:-87.6278,radiusFeet:600};
+    const sample = syntheticStreetData(area.latitude,area.longitude);
+    const original = sample.elements[0];
+    const data = {elements:Array.from({length:100},(_,index)=>({...original,id:index+1}))};
+    data.elements.push({...original,id:101,tags:{...original.tags,bridge:'yes'}});
+    const result = osmToPolispec(data,area);
+    assert.equal(result.segmentCount,maximumImportedSegments);
+    assert.equal(result.totalSegments,100);
+    assert.equal(result.skippedGradeSeparated,1);
+    assert.match(result.source,/© OpenStreetMap contributors/);
+    const {model} = compile(result.source);
+    assert.equal(model.objects.length,maximumImportedSegments);
+    assert.match(toGeoJSON(model).attribution,/OpenStreetMap/);
+    assert.match(toOBJ(model),/OpenStreetMap/);
+    assert.throws(()=>osmToPolispec({elements:[]},area),/No usable/);
+});

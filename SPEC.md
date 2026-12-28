@@ -6,6 +6,10 @@ Polispec is a declarative, relational, unit-aware language for describing the bu
 
 Part I specifies the supported v0.3 language and its semantics. Part II records proposed design rules and syntax for subsequent versions. The proposals are not yet supported by the compiler and may change through review.
 
+## Experimental branch extension (not part of main v0.3)
+
+The OpenStreetMap experiment accepts explicit signed geographic offsets from the site anchor: `at: 100 ft east, -50 ft north`. These are converted into internal x east and y south coordinates. The importer transforms bounded Overpass way geometry into approximate local coordinates, clips segments to a study square, and emits editable streets with bearings. The total imported segment count is capped at 80. No external data is fetched during compilation; only the import dialog fetches data. The main compiler does not accept this experimental placement. Data attribution in source and exports identifies the ODbL source.
+
 ## 1. Design principles
 
 1. **Relationships first.** Describe a building in relation to a street, parcel, station, park, or other named object. Coordinates are an implementation detail unless explicitly needed for geographic anchoring.

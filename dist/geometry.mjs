@@ -1,6 +1,8 @@
 // Local coordinates are east-positive, south-positive. Street bearings are
 // clockwise from north; a street's width is transverse and its depth is longitudinal.
 const tolerance = 1e-8;
+// Imported geographic coordinates are rounded in the source; allow a small junction tolerance.
+const junctionToleranceFeet = 0.02;
 
 export function streetAxes(angle = 0) {
     const radians = angle * Math.PI / 180;
@@ -70,6 +72,6 @@ export function streetsIntersect(first, second) {
     const displacement = [second.x - first.x, second.y - first.y];
     const firstOffset = cross(displacement, secondForward) / denominator;
     const secondOffset = cross(displacement, firstForward) / denominator;
-    return Math.abs(firstOffset) <= first.depth / 2 + tolerance &&
-        Math.abs(secondOffset) <= second.depth / 2 + tolerance;
+    return Math.abs(firstOffset) <= first.depth / 2 + junctionToleranceFeet &&
+        Math.abs(secondOffset) <= second.depth / 2 + junctionToleranceFeet;
 }

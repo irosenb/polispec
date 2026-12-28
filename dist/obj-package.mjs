@@ -9,7 +9,7 @@ export function createOBJPackage(model, { unit = 'm', filename = 'model' } = {})
     const files = {
         [filename + '.obj']: geometry,
         ...createMaterialFiles(materialNames),
-        'IMPORT.txt': 'Extract every file together. Import the OBJ with materials enabled and set the model units to ' + (unit === 'm' ? 'meters' : 'feet') + '. Z is up. Use a rendered/textured display mode. The windows are conceptual exterior panels, not wall openings. Keep the MTL and textures folder next to the OBJ.\n'
+        'IMPORT.txt': 'Extract every file together. Import the OBJ with materials enabled and set the model units to ' + (unit === 'm' ? 'meters' : 'feet') + '. Z is up. Use a rendered/textured display mode. The windows are conceptual exterior panels, not wall openings. Keep the MTL and textures folder next to the OBJ.\n' + (model.attribution ? model.attribution + '\n' : '')
     };
     return zipFiles(files);
 }

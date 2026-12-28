@@ -4,7 +4,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>Polispec Studio — Cities as code</title>
+    <title>Polispec — OpenStreetMap experiment</title>
     <meta name="description" content="Resolve readable spatial relationships into an interactive urban model.">
     <link rel="stylesheet" href="style.css">
 </head>
@@ -16,9 +16,10 @@
                 <path d="m3 9.5 13 8 13-8M16 17.5V30M9.5 13.5l13-8M9.5 26V13.5" stroke="currentColor"
                     stroke-width="1.7" />
             </svg>
-            <div><strong>Polispec<span> Studio</span></strong><small>CITIES AS CODE</small></div>
+            <div><strong>Polispec<span> Studio</span></strong><small>OPENSTREETMAP EXPERIMENT</small></div>
         </div>
         <div class="top-actions">
+            <button id="openOsm" class="primary">Import OpenStreetMap</button>
             <button id="guide" class="quiet">Language reference</button>
             <details id="downloadMenu" class="download-menu">
                 <summary>Download</summary>
@@ -81,6 +82,7 @@
                 <div class="view-bottom">
                     <div class="legend" id="legend"></div><span>Drag to orbit · Scroll or pinch to zoom</span>
                 </div>
+                <a class="osm-attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors · ODbL</a>
                 <div id="stale" hidden>Showing last valid model</div>
             </div>
             <div class="info-area">
@@ -136,6 +138,8 @@
                     <dd>Centers a cross street 200 feet along the reference street's bearing. Omit the offset for its midpoint; negative offsets go the opposite way. Cross streets default to perpendicular.</dd>
                     <dt>angle: 42 deg</dt>
                     <dd>Street bearing clockwise from north. 0° = north-south; 90° = east-west. Explicit angles override perpendicular alignment.</dd>
+                    <dt>at: 100 ft east, -50 ft north</dt>
+                    <dd>Experimental local coordinate anchor, typically generated from geographic data.</dd>
                     <dt>at: center</dt>
                     <dd>Anchors an object to the site center.</dd>
                     <dt>east_of: "Main Street" by 15 ft</dt>
@@ -173,7 +177,7 @@
                     units.</p>
                 <h3>GIS export</h3>
                 <p>Supply site latitude and longitude to export approximate WGS84 footprint polygons via GeoJSON for
-                    QGIS. The example coordinates are illustrative, not real parcels. No live OSM import yet.</p>
+                    QGIS. Use the OpenStreetMap import dialog to generate editable street segments from a small area. The resulting geometry is approximate.</p>
                 <h3>Diagnostics</h3>
                 <p>Missing references and circular dependencies stop compilation. Street intersections are allowed. Other footprint overlaps and boundary or
                     specified zoning exceedances are warnings.</p>
@@ -181,7 +185,30 @@
         </div>
         <p>Press Ctrl/Cmd+Enter to compile. Click a diagnostic to jump to its source line.</p>
     </dialog>
-    <script type="module" src="app.mjs"></script>
+    <dialog id="osmDialog">
+        <div class="dialog-head">
+            <div><span class="section-label">EXPERIMENTAL IMPORT</span><h2>Import existing streets</h2></div>
+            <button id="closeOsm" class="icon-btn" type="button">Close</button>
+        </div>
+        <p>Enter the center of a study area to fetch nearby OpenStreetMap roads. This generates editable Polispec street declarations, replacing the editor's current project.</p>
+        <form id="osmForm">
+            <div class="osm-fields">
+                <label>Latitude<input id="osmLatitude" type="number" step="any" min="-84" max="84" value="41.8819" required></label>
+                <label>Longitude<input id="osmLongitude" type="number" step="any" min="-179.9" max="179.9" value="-87.6278" required></label>
+                <label>Study radius (ft)<input id="osmRadius" type="number" step="1" min="100" max="2000" value="800" required></label>
+            </div>
+            <p>The default location is downtown Chicago. A 800 ft radius imports a roughly 1,600 × 1,600 ft study square. Road widths may be estimated; up to 80 straight segments are retained. Bridges and tunnels are omitted.</p>
+            <div class="osm-actions">
+                <button type="submit" id="fetchOsm" class="primary">Fetch streets</button>
+                <button type="button" id="demoOsm" class="quiet">Load synthetic sample</button>
+                <button type="button" id="fileOsm" class="quiet">Open Overpass JSON</button>
+                <input id="osmJson" type="file" accept=".json,application/json" hidden>
+            </div>
+            <p id="osmStatus" role="status" aria-live="polite"></p>
+        </form>
+        <p class="osm-note">Data: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors (ODbL)</a>. Coordinates are sent to the public Overpass API only when you click Fetch streets. If it is unavailable, use the synthetic sample or upload an Overpass JSON export. <a href="https://overpass-turbo.eu/" target="_blank" rel="noopener noreferrer">Overpass Turbo</a></p>
+    </dialog>
+    <script type="module" src="osm-preview.mjs"></script>
 </body>
 
 </html>

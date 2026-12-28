@@ -22,6 +22,7 @@ export function toOBJ(model, { unit = 'm', detailed = false, materialLibrary = '
     const scale = unit === 'm' ? 1 / feetPerMeter : 1;
     const output = [
         '# Polispec Wavefront OBJ',
+        ...(model.attribution ? ['# ' + model.attribution] : []),
         '# Units: ' + (unit === 'm' ? 'meters (m)' : 'feet (ft)'),
         '# Coordinates: X east, Y north, Z up; origin at site center',
         detailed ? 'mtllib ' + materialLibrary : '# Geometry only; no materials or georeferencing'

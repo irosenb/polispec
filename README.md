@@ -1,10 +1,29 @@
-# Polispec
+# Polispec — OpenStreetMap experiment
 
 **An open, human-readable programming language for the built environment and urban planning.**
 
 Polispec lets you describe buildings, streets, parks, plazas and stations in relation to one another. Rather than drawing every object by hand or calculating its coordinates, you write a description of what you want to build and how it fits together. Polispec turns that description into a spatial model that you can explore, change and export.
 
 [**Try Polispec in your browser**](https://irosenb.github.io/polispec/) · [Language specification](SPEC.md)
+
+## OpenStreetMap experimental branch
+
+This branch is isolated from the stable language. [Try the experimental browser editor](https://irosenb.github.io/polispec/experiments/openstreetmap/) or clone this branch and run `npm start`.
+
+1. Select **Import OpenStreetMap** in the editor.
+2. Enter a study center (latitude and longitude) and radius in feet. The default is downtown Chicago.
+3. Select **Fetch streets** to query the public Overpass service. Or select **Load synthetic sample** to try the importer without a network request.
+4. Close the dialog after the import. The new source contains ordinary named, rotated street segments; edit the dimensions, add buildings relative to streets, or export the result.
+
+You can also use **Open Overpass JSON** with an `out geom;` JSON response from [Overpass Turbo](https://overpass-turbo.eu/). This is a replacement operation for the current editor contents; save projects first. This branch uses an independent browser storage key, so it does not overwrite projects saved in the main editor.
+
+The importer clips road centerlines to a square study area, retains at most 80 nearest straight segments, estimates untagged road widths, and omits tunnels and bridges. It is not a cadastral survey, a route graph, or a complete representation of the road network. Live imports depend on a public service that may time out or be rate-limited. For now only streets are imported; the synthetic sample contains invented geometry, not actual map data.
+
+Imported geographic offsets use branch-only syntax, for example `at: 100 ft east, -50 ft north`. The same source can mix imported streets and relational declarations. This offset syntax is not accepted by the main compiler.
+
+OpenStreetMap data remains subject to the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/); credit [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The software source code remains MIT-licensed. The editor sends the entered study coordinates to Overpass only when Fetch streets is selected.
+
+The GitHub Pages workflow on main publishes a tested copy of this branch under a separate preview path. Run the workflow from main after subsequent experimental branch changes to refresh the deployed preview.
 
 ## Getting started
 
@@ -163,7 +182,7 @@ Polispec is an early-stage, open-source prototype (version 0.3). It is designed 
 
 Development metrics are estimates. Floor area ratio is based on total gross floor area divided by the study site's area, not local zoning definitions. Exported façades are conceptual, and GeoJSON locations use a small-area geographic approximation.
 
-Future directions include more flexible geometry, real-world geographic data, OpenStreetMap imports, routable networks and richer spatial relationships. The main language does not import external map data. A separate [OpenStreetMap experiment](https://github.com/irosenb/polispec/tree/experimental/openstreetmap) offers an optional [browser preview](https://irosenb.github.io/polispec/experiments/openstreetmap/).
+Future directions include more flexible geometry, real-world geographic data, OpenStreetMap imports, routable networks and richer spatial relationships. This experimental branch imports road centerlines; the main language remains independent of external map data.
 
 ## Learn more about the language
 
