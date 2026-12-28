@@ -117,3 +117,7 @@ The API supports `toOBJ(model, { unit: 'm', detailed: true })` for material-link
 Optional site latitude and longitude specify the center of the local model. GeoJSON export converts footprint polygons to approximate WGS84 coordinates using a small-area geographic approximation. Open the .geojson in QGIS as a vector layer. Building height in meters, floor count, use, and relation metadata are attributes. Example coordinates are illustrative. No live OSM import, reprojection engine, arbitrary polygons, rotation, parcel subdivision, or simultaneous constraint solver yet.
 
 Potential next steps: georeferenced input adapters for existing OSM/GeoJSON features, real projected CRS support, topology and road networks, and richer constraint-solving. No engineering or legal compliance verification.
+
+## License
+
+Polispec is licensed under the [MIT License](LICENSE).
