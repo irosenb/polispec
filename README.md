@@ -122,7 +122,7 @@ city "Street Grid":
         crosses: "Main Street" at -100 ft
 ```
 
-The cross streets default to a perpendicular intersection. The optional offset measures distance along the reference street from its midpoint; a negative value goes in the opposite direction. Set `angle` to a compass bearing in degrees to create irregular grids: 0° points north, 90° points east. Use the **Street grid** example and the **Top** view to experiment.
+The cross streets default to a perpendicular intersection. The optional offset measures distance along the reference street from its midpoint; a negative value goes in the opposite direction. Set `angle` to a compass bearing in degrees to create irregular grids: 0° points north, 90° points east. Use the **Street grid** example to explore a mixed-use neighborhood with six buildings, two parks and diagonal streets. Switch between **Top** and **3D Orbit** to see the layout and massing.
 
 `length` is an alternative to `depth` for streets. The original rectangular street syntax remains valid. Rotated street footprints are used in site sizing, overlap checks, OBJ and GeoJSON. Road intersections are conceptual overlapping surfaces, not merged pavement geometry or a routable network.
 

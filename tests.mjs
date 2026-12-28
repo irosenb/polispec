@@ -523,3 +523,12 @@ test('GeoJSON and OBJ preserve rotated streets and upward-facing geometry', asyn
     const upwardNormal = (second[0]-first[0])*(third[1]-first[1])-(second[1]-first[1])*(third[0]-first[0]);
     assert.ok(upwardNormal > 0);
 });
+
+test('street grid places its buildings and parks without overlaps', () => {
+    const { model, diagnostics } = compile(examples['Street grid']);
+    assert.deepEqual(diagnostics, []);
+    assert.equal(model.objects.filter(object => object.type === 'street').length, 9);
+    assert.equal(model.objects.filter(object => object.type === 'building').length, 6);
+    assert.equal(model.objects.filter(object => object.type === 'park').length, 2);
+    assert.equal(model.objects.find(object => object.name === 'Market Tower').height, 188);
+});
