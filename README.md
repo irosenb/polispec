@@ -2,6 +2,8 @@
 
 Polispec is an open, human-readable, relational programming language for urban planning and the built environment. It describes buildings, streets, public spaces, and their spatial relationships through declarative, unit-aware syntax.
 
+[Try Polispec in your browser](https://irosenb.github.io/polispec/).
+
 ## Run locally
 
 No package dependencies or build step. Use Node.js 20+ to run tests, and a local HTTP server for browser modules.
