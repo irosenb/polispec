@@ -563,3 +563,12 @@ test('experimental OSM source and exports retain attribution, omit grade separat
     assert.match(toOBJ(model),/OpenStreetMap/);
     assert.throws(()=>osmToPolispec({elements:[]},area),/No usable/);
 });
+
+test('street grid places its buildings and parks without overlaps', () => {
+    const { model, diagnostics } = compile(examples['Street grid']);
+    assert.deepEqual(diagnostics, []);
+    assert.equal(model.objects.filter(object => object.type === 'street').length, 9);
+    assert.equal(model.objects.filter(object => object.type === 'building').length, 6);
+    assert.equal(model.objects.filter(object => object.type === 'park').length, 2);
+    assert.equal(model.objects.find(object => object.name === 'Market Tower').height, 188);
+});

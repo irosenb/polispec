@@ -164,7 +164,7 @@ building "West Park Tower":
     residential:
         efficiency: 80%
         unit_area: 800 sqft`,
-    'Street grid': `# Streets cross at their centerlines. Change the boulevard's angle.
+    'Street grid': `# A mixed-use neighborhood built around an irregular street grid.
 city "Street Grid":
     site:
         width: auto
@@ -209,7 +209,80 @@ city "Street Grid":
         angle: 42 deg
         crosses: "Main Street" at 40 ft
 
-    # Add buildings within the blocks formed by these streets.`,
+    # Local lanes provide access to the interior of each block.
+    street "Market Lane":
+        width: 18 ft
+        length: 340 ft
+        crosses: "Main Street" at 140 ft
+
+    street "Garden Lane":
+        width: 18 ft
+        length: 340 ft
+        crosses: "Main Street" at -90 ft
+
+    type "Row Apartments":
+        width: 80 ft
+        depth: 80 ft
+        tower:
+            floors: 6
+            floor_height: 10 ft
+            use: residential
+            material: brick
+
+    building "Market Apartments" of "Row Apartments":
+        west_of: "Market Lane" by 15 ft
+
+    building "Market Tower":
+        width: 80 ft
+        depth: 80 ft
+        east_of: "Market Lane" by 15 ft
+        podium:
+            floors: 2
+            floor_height: 14 ft
+            use: commercial
+            material: limestone
+        tower:
+            floors: 16
+            floor_height: 10 ft
+            setback: 8 ft
+            use: residential
+            material: glass
+
+    building "Corner Shops":
+        width: 70 ft
+        depth: 45 ft
+        south_of: "Market Apartments" by 15 ft
+        tower:
+            floors: 3
+            floor_height: 13 ft
+            use: commercial
+            material: limestone
+
+    building "Central Apartments" of "Row Apartments":
+        depth: 50 ft
+        south_of: "Market Tower" by 14 ft
+        tower:
+            floors: 9
+            material: limestone
+
+    building "Garden Apartments" of "Row Apartments":
+        east_of: "Garden Lane" by 15 ft
+
+    building "West Court" of "Row Apartments":
+        west_of: "Garden Lane" by 15 ft
+        tower:
+            floors: 8
+            material: limestone
+
+    park "Market Pocket Park":
+        width: 85 ft
+        depth: 65 ft
+        north_of: "Market Apartments" by 15 ft
+
+    park "Neighborhood Garden":
+        width: 100 ft
+        depth: 120 ft
+        south_of: "Garden Apartments" by 15 ft`,
     'Civic block': `city "Civic Block":
     site:
         width: 650 ft
